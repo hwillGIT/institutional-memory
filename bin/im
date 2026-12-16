@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Run the institutional-memory CLI from this checkout.
+# Data lives in $IM_ROOT (default: ./institutional-memory-data).
+# Set IM_PYTHON to a Python with the dependencies installed.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
+exec "${IM_PYTHON:-python3}" -m im.cli "$@"

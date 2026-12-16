@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "institutional-memory"
+version = "0.1.0"
+description = "Append-only institutional memory for agent teams: partition walls, typed facts with provenance, briefs that surface binding rules first."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    # Kuzu is pinned. Upstream archived the project on 2025-10-10, so no
+    # upstream fixes are expected. The append-only log is the truth, so a
+    # later exit from Kuzu is a replay into another store, not a migration
+    # of record. Keep the pin until a replacement passes the same checks.
+    "kuzu==0.11.3",
+    "fastembed>=0.4",
+    "numpy>=1.26",
+]
+
+[project.scripts]
+im = "im.cli:main"
+
+[tool.setuptools]
+packages = ["im"]

@@ -1,0 +1,38 @@
+# Data roots and partition data: never commit memory contents
+institutional-memory-data/
+data/
+*/log/
+backup/
+ops/
+outbox.jsonl
+outbox-refused.jsonl
+rejects.jsonl
+owner.lock
+review-queue.md
+rendered/
+graph/
+similarity/
+
+# Derived stores
+*.kuzu
+*.kuzu.*
+*.sqlite
+*.sqlite3
+
+# Local config with host names or paths
+sync.config.json
+im.config.json
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+
+# Archives and editor files
+*.tar.gz
+*.tgz
+.DS_Store
+backups/
