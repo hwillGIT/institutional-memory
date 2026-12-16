@@ -49,20 +49,26 @@ Why not tags: a tag can be missed; a wall cannot.
 
 Only the owner's words bind. Agent findings and recorded history
 enter as proposed: searchable at once, never binding by class
-alone. Seat sync never raises standing.
+alone. Sync never raises standing.
 Why: an agent report can be wrong, and a wrong binding rule is
 worse than a waiting one.
 Why not bind everything: then the brief cannot separate a ruling
 from a rumour.
 
-### A closed predicate set
+### An exact predicate set that evolves
 
-Facts use one predicate from a closed list (`PROHIBITED`,
+Facts use one predicate from the canonical set (`PROHIBITED`,
 `REQUIRES_APPROVAL`, `STATUS_IS`, and so on; see `TAXONOMY.md`).
-The gate refuses any other word.
-Why: a closed set makes briefs exact. A prohibition surfaces with
+The fifteen seed predicates are MECE at seed time. Meetings,
+decisions, approvals, and handoffs produce new relationship
+kinds, so the set evolves: a new relationship is captured
+under `RELATED_TO`, enters the registry as provisional, and
+promotion expands the canonical set. The gate reads the
+canonical set from registry replay and refuses any other word.
+Why: an exact set makes briefs exact. A prohibition surfaces with
 certainty, not by similarity score.
 Why not free text: free text cannot fire a trigger with certainty.
+Why not a frozen set: new work would force false classes.
 
 ### The gate refuses before append
 
@@ -97,14 +103,14 @@ No upstream fixes come. The log allows a later exit by replay:
 point a new store at the log and rebuild. That is the exit plan,
 and it is why the pin is acceptable.
 
-### Each seat owns its store; one aggregation unions them
+### Each agent keeps its own store; one aggregation unions them
 
 Claude, Codex, and agy each hold their own store, on each machine.
-Seats record facts in an outbox. The aggregation pulls every
-outbox, unions facts with seat and machine provenance, and
-redistributes the logs to every seat. See `SYNC.md`.
-Why: no live service to keep up, and no seat drifts after a sync.
-Why not one shared store: every seat then depends on one service,
+Agents record facts in an outbox. The aggregation pulls every
+outbox, unions facts with agent and machine provenance, and
+redistributes the logs to every agent. See `SYNC.md`.
+Why: no live service to keep up, and no agent drifts after a sync.
+Why not one shared store: every agent then depends on one service,
 and concurrent writers need locking across machines.
 
 ### One appender, file lock, fsync
@@ -124,4 +130,4 @@ So an act can happen with no record at all. Similarity can miss a
 fact and can return near misses. The exact path, not similarity,
 decides what binds. The file lock is POSIX `fcntl`: Linux, macOS,
 and WSL. Native Windows is not supported for the aggregation;
-seat stores on Windows are plain files and sync fine.
+agent stores on Windows are plain files and sync fine.

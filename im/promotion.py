@@ -26,22 +26,26 @@ def candidates(partition, today=None):
 def weekly_review(partition, adversarial_pass=False, today=None):
     today=today or date.today().isoformat()
     c=candidates(partition,today); owner=Owner(); moves=[]
-    for term in c["tier1"]:
+    kinds={t["term"]:t.get("kind") for t in replay(partition)["terms"].values()}
+    def move(term, to, tier, window, source):
+        # Carry the registry kind forward: a term marked
+        # kind="predicate" stays a predicate through the review, so
+        # reaching canonical expands the gate set. An unmarked or
+        # entity term never does.
         rid="rb-"+uuid.uuid4().hex[:10]
+        payload={"term":term,"to":to,"tier":tier,"rollback_id":rid,"window_days":window}
+        if kinds.get(term): payload["kind"]=kinds[term]
         owner.append(partition,[{"type":"VocabularyChange","actor":"lifecycle-engine",
-            "provenance":{"source":"weekly review "+today},
-            "payload":{"term":term,"to":"active","tier":1,"rollback_id":rid,"window_days":7}}],writer="owner")
-        moves.append({"term":term,"to":"active","rollback_id":rid})
+            "provenance":{"source":source},"payload":payload}],writer="owner")
+        moves.append({"term":term,"to":to,"kind":kinds.get(term),"rollback_id":rid})
+    for term in c["tier1"]:
+        move(term,"active",1,7,"weekly review "+today)
     deferred=[]
     for term in c["tier2"]:
         if not adversarial_pass:
             deferred.append({"term":term,"reason":"adversarial review pass not recorded; deferred"})
             continue
-        rid="rb-"+uuid.uuid4().hex[:10]
-        owner.append(partition,[{"type":"VocabularyChange","actor":"lifecycle-engine",
-            "provenance":{"source":"weekly review "+today+" adversarial pass recorded"},
-            "payload":{"term":term,"to":"canonical","tier":2,"rollback_id":rid,"window_days":14}}],writer="owner")
-        moves.append({"term":term,"to":"canonical","rollback_id":rid})
+        move(term,"canonical",2,14,"weekly review "+today+" adversarial pass recorded")
     text=digest(partition,moves=moves,deferred=deferred,fast_track=c["fast_track"])
     out=pdir(partition)/"rendered"/f"digest-{today}.md"; out.write_text(text)
     queue=pdir(partition)/"review-queue.md"; queue.write_text(text)
@@ -57,10 +61,13 @@ def digest(partition, moves=None, deferred=None, fast_track=None):
     items=[]
     for f in proposed[:10]: items.append(f"- Proposed fact {f['fact_id']}: {f['text']}")
     for c in contra[:10]: items.append(f"- Contradiction: {c.get('a')} vs {c.get('b')}")
-    for t in (fast_track or [])[:10]: items.append(f"- Fast-track term for promotion: {t}")
+    for t in (fast_track or [])[:10]:
+        kind=st["terms"].get(t,{}).get("kind")
+        items.append(f"- Fast-track term for promotion: {t}" + (f" ({kind})" if kind else ""))
     lines += items[:10] or ["- None."]
     lines += ["","## What moved"]
-    lines += [f"- {m['term']} to {m['to']} (rollback {m['rollback_id']})" for m in (moves or [])] or ["- Nothing moved."]
+    lines += [f"- {m['term']} to {m['to']}" + (f" ({m['kind']})" if m.get("kind") else "")
+              + f" (rollback {m['rollback_id']})" for m in (moves or [])] or ["- Nothing moved."]
     lines += ["","## Deferred"]
     lines += [f"- {d['term']}: {d['reason']}" for d in (deferred or [])] or ["- None."]
     lines += ["","## The gap",f"Binding rules on provisional terms: {len(gap)}."]

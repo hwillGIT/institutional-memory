@@ -39,8 +39,14 @@ GLOBAL_PARTITION = CONFIG["global_partition"]
 RESTRICTED_PARTITIONS = CONFIG["restricted_partitions"]
 OWNER_ACTOR = CONFIG["owner_actor"]
 AGGREGATOR = CONFIG["aggregator"]
+# Seed set. The canonical set of a partition is this seed set plus
+# every term the registry replay shows as canonical with
+# kind="predicate". See canonical_predicates().
 PREDICATES = {"GOVERNED_BY","PROHIBITED","REQUIRES_APPROVAL","DECIDED_BY","OWNED_BY","PART_OF",
  "DEPENDS_ON","USES","LOCATED_AT","STATUS_IS","DUE_ON","SENDS_TO","SUPERSEDES","CONTRADICTS","RELATED_TO"}
+TERM_STATUSES = {"provisional","active","canonical"}
+TERM_KINDS = {"predicate","entity"}
+PREDICATE_NAME = re.compile(r"^[A-Z][A-Z0-9_]*$")
 EVENT_TYPES = {"Decision","DesignDecision","Debate","Prediction","Outcome","Action","Insight","Artifact",
  "Meeting","Requirement","Question","Answer","Clarification","ContextChange","Fact","Supersede","Retire",
  "Contradict","Confirm","Review","VocabularyChange","ConfigChange","SegmentSeal","Recovery","Redaction"}
@@ -90,14 +96,74 @@ def read_records(partition):
     records.sort(key=lambda r: r["seq"])
     return records, damaged
 
-def gate(partition, event):
-    """Refuse before append. Returns reason or None."""
+def _fold_term_event(terms, event):
+    """Fold one event into a term registry dict {term: {status, kind}}.
+
+    A fact registers its terms (or subject and object) as provisional.
+    A VocabularyChange sets status and, when present, kind. Only a
+    term that is canonical and marked kind="predicate" is a
+    canonical predicate. A canonical entity term never is.
+    """
+    t, p = event.get("type"), event.get("payload",{}) or {}
+    if t == "Fact":
+        for term in p.get("terms") or [p.get("subject"), p.get("object")]:
+            if term:
+                terms.setdefault(term, {"term":term,"status":"provisional","kind":None})
+    elif t == "VocabularyChange" and p.get("term"):
+        term = terms.setdefault(p["term"], {"term":p["term"],"status":"provisional","kind":None})
+        if p.get("to"): term["status"] = p["to"]
+        if p.get("kind"): term["kind"] = p["kind"]
+        term["rollback_id"] = p.get("rollback_id")
+        term["rollback_of"] = p.get("rollback_of")
+    return terms
+
+def term_registry(records):
+    """Rebuild the term registry from log records alone. No side file."""
+    terms = {}
+    for ev in records: _fold_term_event(terms, ev)
+    return terms
+
+def canonical_predicates(records=None, terms=None):
+    """Canonical predicate set: the seed set plus every registry term
+    that replay shows canonical with kind="predicate"."""
+    if terms is None: terms = term_registry(records or [])
+    return set(PREDICATES) | {name for name, term in terms.items()
+        if term.get("status") == "canonical" and term.get("kind") == "predicate"}
+
+def gate(partition, event, terms=None):
+    """Refuse before append. Returns reason or None.
+
+    terms is the registry folded from the partition log plus any
+    earlier events in the same batch, so a VocabularyChange earlier
+    in a batch counts for facts later in that batch. When terms is
+    not given and the predicate is outside the seed set, the log is
+    read here.
+    """
     blob = json.dumps(event, default=str)
     if SECRET.search(blob): return "credential-shaped content refused"
     if not event.get("provenance",{}).get("source"): return "provenance source required"
+    if event.get("type") == "VocabularyChange":
+        p = event.get("payload",{}) or {}
+        if p.get("to") and p["to"] not in TERM_STATUSES:
+            return f"term status not in controlled list: {p['to']}"
+        if p.get("kind") and p["kind"] not in TERM_KINDS:
+            return f"term kind not in controlled list: {p['kind']}"
+        if p.get("kind") == "predicate" and not PREDICATE_NAME.match(str(p.get("term",""))):
+            return f"predicate term must be UPPER_SNAKE_CASE: {p.get('term')}"
     if event.get("type") == "Fact":
         f = event.get("payload",{})
-        if f.get("predicate") not in PREDICATES: return f"predicate not in controlled list: {f.get('predicate')}"
+        pred = f.get("predicate")
+        if pred not in PREDICATES:
+            if terms is None:
+                terms = term_registry(read_records(partition)[0])
+            term = terms.get(pred)
+            if not term or term.get("status") != "canonical" or term.get("kind") != "predicate":
+                if term is None: standing = "unknown term"
+                else: standing = f"{term.get('status')} {term.get('kind') or 'term'}"
+                return (f"predicate not canonical in {partition}: {pred} ({standing}). "
+                    f"Record the fact under RELATED_TO, register {pred} as a provisional "
+                    f"predicate, then promote it: bin/im promote --partition {partition} "
+                    f"--term {pred} --kind predicate --to canonical, or the weekly review.")
         if not f.get("subject") or not f.get("object"): return "fact needs subject and object"
         if not f.get("text"): return "fact needs plain text"
     if partition in RESTRICTED_PARTITIONS and RESTRICTED.search(blob):
@@ -118,6 +184,11 @@ class Owner:
             records, damaged = read_records(partition)
             if damaged: raise RuntimeError(f"damaged log in {partition}: {damaged[:3]}; restore or recover first")
             seen_requests = {r["request_id"]: r for r in records}
+            # Registry from the log, folded forward as the batch is
+            # prepared: a VocabularyChange earlier in the batch counts
+            # for facts later in the batch. The batch still commits
+            # whole or not at all; a refusal writes none of it.
+            terms = term_registry(records)
             out = []
             batch_id = uuid.uuid4().hex[:12]
             seq = (records[-1]["seq"] if records else 0)
@@ -131,7 +202,7 @@ class Owner:
                 ev["partition"]=partition; ev.setdefault("recorded_at", now_iso())
                 ev.setdefault("schema_version",1); ev["batch_id"]=batch_id; ev["batch_size"]=len(events)
                 if ev.get("type") not in EVENT_TYPES: raise ValueError(f"bad event type {ev.get('type')}")
-                reason = gate(partition, ev)
+                reason = gate(partition, ev, terms)
                 if reason:
                     rej = {"at":now_iso(),"reason":reason,"hash":_checksum(json.dumps(ev,sort_keys=True,default=str).encode())}
                     with open(pdir(partition)/"rejects.jsonl","a") as fh: fh.write(json.dumps(rej)+"\n")
@@ -140,6 +211,7 @@ class Owner:
                 if ev["type"]=="Fact":
                     ev["payload"].setdefault("fact_id", f"{partition}-f{seq}")
                 prepared.append(ev)
+                _fold_term_event(terms, ev)
                 out.append({"request_id":rid,"seq":seq,"event_id":ev["event_id"],
                             "fact_id":ev.get("payload",{}).get("fact_id")})
             if prepared:
@@ -166,7 +238,7 @@ def replay(partition):
                 "version":ev["seq"],"partition":partition,"tags":ev.get("tags",[])})
             facts[f["fact_id"]] = f
             for term in f.get("terms",[]) or [f["subject"], f["object"]]:
-                terms.setdefault(term, {"term":term,"status":"provisional","first_seq":ev["seq"],
+                terms.setdefault(term, {"term":term,"status":"provisional","kind":None,"first_seq":ev["seq"],
                     "first_date":ev["recorded_at"][:10],"sessions":set(),"scope":None})
                 terms[term]["sessions"].add(ev["recorded_at"][:10])
         elif t in ("Supersede","Retire"):
@@ -186,11 +258,13 @@ def replay(partition):
                 facts[p["target"]]["version"]=ev["seq"]
         elif t == "VocabularyChange":
             if p.get("term"):
-                term = terms.setdefault(p["term"], {"term":p["term"],"status":"provisional",
+                term = terms.setdefault(p["term"], {"term":p["term"],"status":"provisional","kind":None,
                     "first_seq":ev["seq"],"first_date":ev["recorded_at"][:10],"sessions":set(),"scope":None})
                 if p.get("to"): term["status"]=p["to"]
+                if p.get("kind"): term["kind"]=p["kind"]
                 if p.get("scope"): term["scope"]=p["scope"]
                 term["version"]=ev["seq"]; term["rollback_id"]=p.get("rollback_id")
+                term["rollback_of"]=p.get("rollback_of")
             if p.get("scope") and p.get("scope_to"):
                 sc = scopes.setdefault(p["scope"], {"scope":p["scope"],"status":"provisional","members":[]})
                 sc["status"]=p["scope_to"]; sc["version"]=ev["seq"]; sc["rollback_id"]=p.get("rollback_id")
@@ -201,6 +275,7 @@ def replay(partition):
             activities.append(ev)
     for term in terms.values(): term["sessions"]=sorted(term["sessions"])
     return {"partition":partition,"records":records,"damaged":damaged,"facts":facts,"terms":terms,
+            "canonical_predicates":sorted(canonical_predicates(terms=terms)),
             "scopes":scopes,"activities":activities,"checkpoints":checkpoints,"contradictions":contradictions,
             "head_seq": records[-1]["seq"] if records else 0}
 

@@ -45,6 +45,12 @@ def main(argv=None):
     p=P("checkpoint"); p.add_argument("--text",required=True); p.add_argument("--source",default="aggregator checkpoint")
     p=P("promote"); p.add_argument("--term",required=True); p.add_argument("--to",default="canonical",
         choices=["active","canonical","provisional"]); p.add_argument("--source",default="owner promotion")
+    p.add_argument("--kind",choices=["predicate","entity"],
+        help="mark the term a predicate (relationship) or an entity term; "
+             "only a canonical predicate term expands the gate set")
+    p.add_argument("--rollback-of",
+        help="rollback id of the VocabularyChange this move undoes; "
+             "demoting a canonical term records it automatically")
     p=P("weekly-review"); p.add_argument("--adversarial-pass",action="store_true",
         help="record that adversarial review passed Tier 2 candidates")
     p=P("digest")
@@ -66,7 +72,8 @@ def main(argv=None):
         out={}
         for part in PARTITIONS:
             st=replay(part); out[part]={"head_seq":st["head_seq"],"facts":len(st["facts"]),
-                "activities":len(st["activities"]),"damaged":st["damaged"],"gap":len(core.gap_list(st))}
+                "activities":len(st["activities"]),"damaged":st["damaged"],"gap":len(core.gap_list(st)),
+                "canonical_predicates":st["canonical_predicates"]}
         print(json.dumps(out,indent=1)); return
     if args.cmd=="backup": print(json.dumps(backup(),indent=1)); return
     if args.cmd=="restore": print(json.dumps(restore(args.archive,args.target),indent=1)); return
@@ -109,8 +116,18 @@ def main(argv=None):
     if args.cmd=="search":
         print(json.dumps(search(part,args.query,args.limit),indent=1,default=str)); return
     if args.cmd=="promote":
+        import uuid
+        current=replay(part)["terms"].get(args.term,{})
+        kind=args.kind or current.get("kind")
+        rollback_of=args.rollback_of
+        if rollback_of is None and current.get("status")=="canonical" and args.to!="canonical":
+            rollback_of=current.get("rollback_id")
+        payload={"term":args.term,"to":args.to,"route":"owner-promotion",
+                 "rollback_id":"rb-"+uuid.uuid4().hex[:10]}
+        if kind: payload["kind"]=kind
+        if rollback_of: payload["rollback_of"]=rollback_of
         ev={"type":"VocabularyChange","actor":OWNER_ACTOR,"provenance":{"source":args.source},
-            "payload":{"term":args.term,"to":args.to,"route":"owner-promotion"}}
+            "payload":payload}
         print(json.dumps(owner.append(part,[ev]))); rebuild_all(part); return
     if args.cmd=="weekly-review":
         from .promotion import weekly_review

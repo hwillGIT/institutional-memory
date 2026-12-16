@@ -7,17 +7,17 @@ non-binding. A correction supersedes an old fact. History is never
 edited. The record does not compress when a conversation compresses.
 
 Design and decisions: `docs/DESIGN.md`. Taxonomy and term
-registry: `TAXONOMY.md`. Seat stores and sync: `SYNC.md`.
+registry: `TAXONOMY.md`. Agent stores and sync: `SYNC.md`.
 
 ## Architecture
 
-Each agent seat owns its own store. One aggregation unions the seat
+Each agent keeps its own store. One aggregation unions the agent
 stores with provenance. Partitions are walls between projects:
 one project's facts do not leak into another project's brief.
 Global standing rules live once, in the global partition.
 Only facts flagged global cross into other briefs.
 
-![Three agent seats each hold their own store; arrows with provenance tags union into one central aggregation, which feeds three walled partitions whose facts do not cross the walls.](docs/images/architecture.png)
+![Three agents each hold their own store; arrows with provenance tags union into one central aggregation, which feeds three walled partitions whose facts do not cross the walls.](docs/images/architecture.png)
 
 ## The log is the truth
 
@@ -37,16 +37,36 @@ migration.
 
 ## Taxonomy and the term registry
 
-One taxonomy serves every seat. A fact has one partition, one
-predicate from a closed set of fifteen, one standing
-(`binding`, `proposed`, or `rejected`), a source, and a date or
-an explicit unknown date. The closed predicate set is the point:
-a `PROHIBITED` fact surfaces in every brief with certainty, not
-by similarity score. The gate refuses any predicate outside the
-set, and no fact is forced into a stronger class than its text
-states. `RELATED_TO` is the honest class for recorded history.
-Entity types, classification rules, and each predicate with its
-why and why-not are in `TAXONOMY.md`.
+One taxonomy serves every person and agent. A fact has one partition, one
+predicate, one standing (`binding`, `proposed`, or `rejected`),
+a source, and a date or an explicit unknown date. The fifteen
+predicates are the seed set, MECE at seed time: mutually
+exclusive, each with a why-not against its nearest neighbour,
+and collectively exhaustive only with `RELATED_TO` as the
+honest remainder. MECE is a property at a point in time, not
+a frozen list. Interactions, decisions, and activities keep
+producing new kinds of relationships, so the set evolves.
+A new relationship is captured at once under `RELATED_TO` and
+enters the registry as a provisional term on the gap list;
+writing is never blocked. Promotion is the MECE check: no
+overlap with an existing predicate, a coverage gain over
+`RELATED_TO`, and trigger value in a brief or gate decision.
+A promotion expands the canonical set as a log event, so
+every agent replays to the same set. At any moment the
+canonical set is exact: a `PROHIBITED` fact surfaces in every
+brief with certainty, not by similarity score, and the gate
+refuses any predicate outside the canonical set of that
+moment. The gate reads that set from registry replay: the
+seed fifteen plus each term marked `kind="predicate"` and
+promoted to canonical in the log. A canonical entity term
+never passes as a predicate. Rollback demotes the term to
+provisional and records the promotion it undoes; replay
+then removes it from the set, and facts already recorded
+stay readable. No fact is forced into a stronger class
+than its text states. The `RELATED_TO` share is the health measure: rising
+means the set falls behind the work. Entity types,
+classification rules, and each predicate with its why and
+why-not are in `TAXONOMY.md`.
 
 The registry is the record of terms and their standing. Seed
 terms are canonical by approval. A new term enters the registry
@@ -63,12 +83,15 @@ Every registry change is a `VocabularyChange` event in the log
 with a rollback id and window, so the registry rebuilds by
 replay like everything else. There is no side file to drift.
 
-![A fact card with subject, predicate, and object fields, its predicate chosen from a closed row of labelled slots; binding and proposed standing badges; below, a term moves from provisional through active to canonical across two gates, with a gap list tag on the provisional stage.](docs/images/taxonomy-registry.png)
+![A fact card with subject, predicate, and object fields, its predicate chosen from the canonical row of labelled slots; binding and proposed standing badges; below, a term moves from provisional through active to canonical across two gates, with a gap list tag on the provisional stage.](docs/images/taxonomy-registry.png)
+
+![The seed predicate row; new relationship cards from a meeting, a decision, and a handoff gather in a full RELATED_TO pool with a provisional tag; a MECE check gate tests no overlap, coverage gain, and trigger value; the canonical row gains a new relationship slot and the RELATED_TO pool is visibly smaller.](docs/images/taxonomy-evolution.png)
 
 ```sh
 bin/im weekly-review --partition main
 bin/im digest --partition main
 bin/im promote --partition main --term <term>
+bin/im promote --partition main --term <TERM> --kind predicate
 ```
 
 ## Engrams and proactive predicates
@@ -102,53 +125,63 @@ make the call by themselves.
 
 ## User journeys
 
-The parts above serve four journeys. Each journey is what
-using the system looks like, step by step, for the person
-and for the agent seat.
+The parts above serve four journeys. Each journey is
+organizational work — a meeting, a commitment, a changed
+decision, a new team member — and what the memory does in it,
+step by step, for people and for agents.
 
-### Journey: starting a task
+### Journey: a meeting decision
 
-1. The person gives the agent a task.
-2. The agent pulls the brief. The `task_start` trigger fires.
-3. Binding facts surface first: prohibitions, governing
-   rules, and due dates.
-4. The agent works inside those rules.
-5. A new fact goes to the seat outbox as `proposed`.
+1. A team meets. The work is discussed.
+2. A decision is made, with an owner and a due date:
+   `DECIDED_BY`, `OWNED_BY`, `DUE_ON`.
+3. The agent records the decision as facts. The meeting is
+   the provenance.
+4. Next week, a different person or agent starts related
+   work. The brief surfaces the decision, the owner, and
+   the date before work begins.
+5. Nobody re-litigates the decision. The record carries it.
 
-![Five numbered steps: a person hands an agent a task card; the agent pulls a brief from its store; prohibited, governed-by, and due-on fact cards surface; the agent works inside a boundary with those cards pinned above the desk; a new proposed card goes into the outbox tray.](docs/images/journey-task-start.png)
+![Five numbered steps: a team meets around a table; decided-by, owned-by, and due-on fact cards rise from the meeting; an agent records them with a meeting provenance tag; next week a brief surfaces the decision cards; two people work under the pinned cards, no re-litigation.](docs/images/journey-meeting-decision.png)
 
-### Journey: before a send
+### Journey: before a commitment goes out
 
-1. The agent drafts a message.
-2. The `send_or_draft` trigger fires before the send.
-3. Approval and prohibition facts surface.
-4. The agent stops and asks the person. This step is the
-   point of the journey.
-5. The person approves. The message goes out.
+1. An agent drafts a client email or a proposal.
+2. The before-send check fires.
+3. Approval and prohibition facts surface: the approval
+   policy, a prior commitment.
+4. The agent stops and asks the responsible person. This
+   step is the point of the journey.
+5. The person approves. The commitment goes out. The send
+   is recorded.
 
-![Five numbered steps: an agent drafts a message; a before-send gate lights up; approval and prohibition fact cards surface; in an amber panel the agent stops with hand raised and asks the person; the person approves and the message goes out through the open gate.](docs/images/journey-before-send.png)
+![Five numbered steps: an agent drafts a message; a before-send gate lights up; requires-approval and prohibited fact cards surface; in an amber panel the agent stops with hand raised and asks the responsible person; approved, sent, and recorded badges close the journey.](docs/images/journey-before-commitment.png)
 
-### Journey: a correction
+### Journey: a decision changes
 
-1. The person corrects a fact.
-2. The old engram is marked superseded. It is never edited.
-   It stays readable.
-3. The new engram is appended with its provenance.
-4. The next brief shows the new fact.
-5. Every seat receives it on sync.
+1. Leadership reverses an earlier decision in a meeting.
+2. The old fact is superseded. It is never edited. It stays
+   readable.
+3. The new fact is appended with its provenance.
+4. The next brief for anyone on the project carries the new
+   decision.
+5. Every team member and agent sees the same current
+   decision.
 
-![Five numbered steps: a person points at a fact card to correct it; the old card stays readable in the ledger with a superseded tag; a new fact card with a provenance tag is appended below it; the next brief carries the new card on top; three seat stores each receive the same card.](docs/images/journey-correction.png)
+![Five numbered steps: a leadership meeting reverses a decision; the old fact card stays readable in the ledger under a supersession arrow with a superseded tag; a new fact card with provenance is appended below it; a brief carries the new card; five team members and agents each hold the same decision card.](docs/images/journey-decision-changes.png)
 
-### Journey: a new seat joins
+### Journey: a new team member joins
 
-1. A new machine or agent seat arrives.
-2. Its store is seeded from the aggregation.
-3. The instruction block is placed in its instruction file.
-4. Its first brief returns the same binding facts as every
-   other seat.
-5. It records to its outbox and syncs back.
+1. A new team member or agent joins the project. They
+   arrive with no history.
+2. Their first brief carries the project's binding
+   decisions, owners, deadlines, and prohibitions.
+3. They work inside them from day one.
+4. Their own recorded activities join the shared memory.
+5. The team brief includes their facts. The memory grows
+   with the team.
 
-![Five numbered steps: a new empty desk and store; fact cards pour from the aggregation into the new store; an instruction sheet is pinned above the desk; the new agent pulls a brief with the same binding cards; it records a card to its outbox and syncs back.](docs/images/journey-new-seat.png)
+![Five numbered steps: a new member arrives at an empty desk; a brief with a binding section is handed over; the new member works on day one under pinned fact cards; recorded cards move from an outbox into shared memory; the team shares one team brief around a table.](docs/images/journey-new-member.png)
 
 The honest limit stands in every journey: no harness hook
 forces a trigger to fire. The agent or its harness pulls
@@ -269,16 +302,16 @@ Use `retire` when a fact ends with no replacement.
 Ended facts stay in the log as history.
 Briefs return facts in force by default.
 
-## Seat stores and the sync loop
+## Agent stores and the sync loop
 
-Each seat records new facts in its own store outbox, one JSON line
-per fact. The aggregation pulls every seat outbox on every
-machine, unions facts with seat and machine provenance, and
-redistributes the logs to every seat store. Nothing is
-overwritten. Standing never rises in sync. No seat drifts after
+Each agent records new facts in its own store outbox, one JSON line
+per fact. The aggregation pulls every agent outbox on every
+machine, unions facts with agent and machine provenance, and
+redistributes the logs to every agent store. Nothing is
+overwritten. Standing never rises in sync. No agent drifts after
 a sync. Full detail: `SYNC.md`.
 
-![A circular loop: seat outboxes feed an aggregation that unions facts, the aggregated logs redistribute to every seat store, and nothing is overwritten.](docs/images/sync-loop.png)
+![A circular loop: agent outboxes feed an aggregation that unions facts, the aggregated logs redistribute to every agent store, and nothing is overwritten.](docs/images/sync-loop.png)
 
 ```sh
 cp sync.config.example.json sync.config.json
@@ -342,7 +375,7 @@ forces capture before context compression or before every send.
 So an act can happen with no record at all. Similarity can miss a
 fact, and can return near misses. The exact path, not similarity,
 decides what binds. The file lock is POSIX: Linux, macOS, and
-WSL. Native Windows seat stores sync as plain files; run the
+WSL. Native Windows agent stores sync as plain files; run the
 aggregation on a POSIX machine. Kuzu is pinned and archived
 upstream. The log allows a later exit by replay.
 

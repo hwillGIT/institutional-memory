@@ -23,7 +23,7 @@ Tests run on temporary partitions. They never touch your data root.
   refused, except owner-ordered redaction with a tombstone.
 - The gate fails closed. A change that lets unsourced,
   credential-shaped, or restricted content in is refused.
-- Standing never rises in sync. Seat facts enter as proposed.
+- Standing never rises in sync. Agent facts enter as proposed.
 - No personal data in the repository. No real partition data, no
   host names, no absolute personal paths, no email addresses.
   Examples use invented facts only.
