@@ -1,6 +1,6 @@
 # Illustration prompts
 
-Four illustrations, one visual system: deep navy, warm amber accent,
+Six illustrations, one visual system: deep navy, warm amber accent,
 soft off-white background, clean sans-serif type, thin line style.
 Minimal text in-image. Generic labels only.
 
@@ -34,4 +34,34 @@ The brief at task start. Show one generic agent seated at a simple desk on the l
 Use case: infographic-diagram. Create a finished PNG landscape illustration, about 1536x1024 pixels, for an institutional-memory README. Flat didactic diagram illustration, soft off-white background (#F7F5EF), deep navy (#14283F) outlines and typography, warm amber (#DCA444) accents, very pale navy fills. Consistent clean sans-serif type, fine thin linework, generous white space, crisp restrained geometry, no perspective effects. Teach the mechanism at a glance. No title, no personal names, no project names, no logos, no attribution, no watermark, no decorative text or simulated writing. Every text string must be correctly spelled and taken verbatim from the allowed list. Unlabelled marks must be purely geometric.
 
 The sync loop. A clear spacious circular clockwise loop with exactly FOUR visual steps, connected by four directional arrows, arranged like four stations around a circle. Step at upper left: three small seat filing-box stores with projecting outbox trays containing geometric fact dots, labelled once "Seat outbox". Step at upper right: one central aggregation vessel merging incoming dots, labelled "Aggregation (union)". Step at lower right: distribution branching arrows pointing outward to EVERY ONE of three small seat filing-box stores, labelled "Redistribute to every seat". Step at lower left: the same three updated seat stores with their original navy fact dots retained and additional amber fact dots alongside them; this is the unlabelled return-to-seat step, with its outgoing clockwise arrow closing the loop back to the outboxes at upper left. There are exactly four main clockwise connecting arrows: outboxes to aggregation, aggregation to redistribution, redistribution to retained updated stores, retained updated stores back to outboxes. A small calm note in the open middle says "Nothing overwritten". Do not number steps. Make the loop visually unmistakable and all seat stores equal. ONLY visible text allowed, each present and correctly spelled: "Seat outbox", "Aggregation (union)", "Redistribute to every seat", "Nothing overwritten". No other words, letters, numerals, or faux writing.
+```
+
+## taxonomy-registry.png
+
+```text
+Use case: infographic-diagram. Create a finished PNG landscape illustration, about 1536x1024 pixels, for an institutional-memory README. Flat didactic diagram illustration, soft off-white background (#F7F5EF), deep navy (#14283F) outlines and typography, warm amber (#DCA444) accents, very pale navy fills. Consistent clean sans-serif type, fine thin linework, generous white space, crisp restrained geometry, no perspective effects. Teach the mechanism at a glance. No title, no personal names, no project names, no logos, no attribution, no watermark, no decorative text or simulated writing. Every text string must be correctly spelled and taken verbatim from the allowed list. Unlabelled marks must be purely geometric.
+
+Taxonomy and the term registry, in two stacked horizontal bands separated by one thin navy rule.
+
+TOP BAND, labelled "Taxonomy" at the upper left. Center: one large fact card divided into three fields in a row, labelled "Subject", "Predicate", and "Object"; the middle Predicate field is highlighted in warm amber and contains the word "PROHIBITED", while the Subject and Object fields contain only geometric dots. Directly below the fact card, a neat row of six small labelled slots showing the closed predicate set the Predicate field is chosen from: "PROHIBITED" (amber, selected), "REQUIRES_APPROVAL", "GOVERNED_BY", "STATUS_IS", "RELATED_TO", and "+10 more". A short arrow rises from the amber PROHIBITED slot up into the fact card's Predicate field. At the right of the top band, two small stacked fact cards with standing badges: the upper card carries an amber badge labelled "binding", the lower card a pale navy badge labelled "proposed"; the cards themselves show only geometric dots.
+
+BOTTOM BAND, labelled "Term registry" at the lower left. Three stage boxes in a row, left to right, connected by two rightward arrows: first box "Provisional", second box "Active", third box "Canonical" (the Canonical box filled pale navy with an amber outline, as the earned end state). Each stage box contains one small geometric term dot, growing more solid left to right. The first arrow carries a small gate label "3 sessions / 2 weeks"; the second arrow carries a small gate label "6 months + review". A small amber warning tag hangs from the Provisional box, labelled "gap list".
+
+ONLY visible text allowed, each present exactly once unless stated, spelled exactly: "Taxonomy", "Subject", "Predicate", "Object", "PROHIBITED" (twice: fact card field and selected slot), "REQUIRES_APPROVAL", "GOVERNED_BY", "STATUS_IS", "RELATED_TO", "+10 more", "binding", "proposed", "Term registry", "Provisional", "Active", "Canonical", "3 sessions / 2 weeks", "6 months + review", "gap list". No other words, letters, numerals, or faux writing.
+```
+
+## engram-proactive-predicates.png
+
+```text
+Use case: infographic-diagram. Create a finished PNG landscape illustration, about 1536x1024 pixels, for an institutional-memory README. Flat didactic diagram illustration, soft off-white background (#F7F5EF), deep navy (#14283F) outlines and typography, warm amber (#DCA444) accents, very pale navy fills. Consistent clean sans-serif type, fine thin linework, generous white space, crisp restrained geometry, no perspective effects. Teach the mechanism at a glance. No title, no personal names, no project names, no logos, no attribution, no watermark, no decorative text or simulated writing. Every text string must be correctly spelled and taken verbatim from the allowed list. Unlabelled marks must be purely geometric.
+
+Engrams and proactive predicates, in two stacked horizontal bands separated by one thin navy rule.
+
+TOP BAND, labelled "Engram" at the upper left. On the left, a conversation window made of stacked pale speech strips that compress downward into one thin faded strip, with a small downward squeeze arrow; the strips show only geometric dots, no writing. On the right, one solid amber-outlined fact card standing intact and unchanged beside the compressed window, labelled "Engram" on the card, with three small fields showing only geometric dots and one small amber provenance tag attached to its corner, labelled "provenance". A thin baseline runs under the card labelled "written once, never edited". The contrast is the lesson: the conversation compresses and fades, the engram card stays whole.
+
+BOTTOM BAND, labelled "Proactive predicates" at the lower left. Four small trigger gates in a row on the left, each a simple navy gate frame with one label: "task start", "before send", "person named", "context restore". From each gate, an amber arrow runs rightward, automatically, with no agent figure and no request step in between, pulling small fact cards toward one brief document on the right labelled "Brief". Three pulled fact cards travel along the arrows, labelled "PROHIBITED", "GOVERNED_BY", and "DUE_ON". The brief document shows the pulled cards stacked inside it as neat strips. The arrows make clear that the trigger itself does the pulling, before anyone asks.
+
+ONLY visible text allowed, each present exactly once unless stated, spelled exactly: "Engram" (twice: band label and card label), "provenance", "written once, never edited", "Proactive predicates", "task start", "before send", "person named", "context restore", "PROHIBITED", "GOVERNED_BY", "DUE_ON", "Brief". No other words, letters, numerals, or faux writing.
+
+Layout and exact-count clarification: Arrange the four trigger gates in one horizontal row in the left portion of the bottom band. Route four amber arrows from those gates rightward toward the Brief. The three predicate labels appear ONLY once each, on the three travelling fact cards. Inside the Brief, show three unlabelled neat strips containing purely geometric dots; do not repeat any predicate text there. Exactly 13 total text occurrences: Engram twice, and every other allowed string once.
 ```

@@ -63,11 +63,42 @@ Every registry change is a `VocabularyChange` event in the log
 with a rollback id and window, so the registry rebuilds by
 replay like everything else. There is no side file to drift.
 
+![A fact card with subject, predicate, and object fields, its predicate chosen from a closed row of labelled slots; binding and proposed standing badges; below, a term moves from provisional through active to canonical across two gates, with a gap list tag on the provisional stage.](docs/images/taxonomy-registry.png)
+
 ```sh
 bin/im weekly-review --partition main
 bin/im digest --partition main
 bin/im promote --partition main --term <term>
 ```
+
+## Engrams and proactive predicates
+
+An engram is one durable fact trace. It is a typed fact with
+its provenance, written once into the log. A correction
+supersedes it. It is never edited. The conversation can
+compress and fade. The engram stays whole, with its source.
+
+Proactive predicates fire retrieval before the agent asks.
+A canonical predicate is bound to a trigger moment. The
+trigger declares retrieval. It never declares an action.
+The trigger moments are `task_start`, `send_or_draft`,
+`person_named`, and `context_restore`. Every trigger returns
+the binding floor: prohibitions and approval rules. It also
+returns the predicates matched to that moment. A provisional
+term fires no trigger until promotion. The gap list covers
+the wait, so a new prohibition still warns.
+
+```sh
+bin/im brief --partition main --trigger send_or_draft \
+  --context "draft a reply to a named person"
+```
+
+![A conversation compresses into a thin faded strip while an engram fact card with a provenance tag stays intact; below, four trigger gates pull prohibited, governed-by, and due-on fact cards into a brief automatically, with no request step in between.](docs/images/engram-proactive-predicates.png)
+
+The honest limit: no harness hook forces a trigger to fire.
+The agent or its harness pulls the brief at those moments.
+The predicates decide what the brief must carry. They do not
+make the call by themselves.
 
 ## Install
 
