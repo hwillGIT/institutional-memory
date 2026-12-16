@@ -96,6 +96,39 @@ Promotion runs in the weekly review, with rollback ids.
 Why not canonical at once: meaning is not fixed in one statement.
 Why not hidden until promotion: the gap list must warn first.
 
+## The term registry
+
+The registry records every term and its standing:
+provisional, active, or canonical. It is not a side file.
+Each change is a `VocabularyChange` event in the partition log,
+so replay rebuilds the registry with the rest of the state.
+Why: a registry in a side file drifts from the log it governs.
+Why not a database table: a table edits in place; the log keeps
+who promoted a term, when, and under what review.
+
+Lifecycle, with thresholds:
+
+- Seed terms are canonical by approval at ingest.
+- A new term is provisional. It is searchable at once.
+  It fires no trigger. Briefs carry it on the gap list when a
+  binding prohibition or approval rule uses it.
+- Provisional to active: use in three distinct sessions over
+  at least two weeks. The weekly review makes the move.
+- Active to canonical: six months active, plus an adversarial
+  review pass recorded in the review. Without the pass, the
+  term is deferred and the digest says so.
+- Gap-list terms take the fast track: the weekly digest lists
+  them for owner approval ahead of the thresholds.
+- Every automatic move carries a rollback id and a window:
+  seven days at tier 1, fourteen days at tier 2.
+- The owner can promote directly at any time with
+  `bin/im promote --partition <name> --term <term>`.
+  That move is also a log event, with its source stated.
+
+The digest is the registry's review surface. It lists fast-track
+terms, what moved, what was deferred and why, and the gap list.
+Nothing in a digest binds by default.
+
 ## Dates
 
 `stated_at` is the date in the source record.

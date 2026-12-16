@@ -6,8 +6,8 @@ gets a brief: binding rules first, proposed facts labelled and
 non-binding. A correction supersedes an old fact. History is never
 edited. The record does not compress when a conversation compresses.
 
-Design and decisions: `docs/DESIGN.md`. Classes: `TAXONOMY.md`.
-Seat stores and sync: `SYNC.md`.
+Design and decisions: `docs/DESIGN.md`. Taxonomy and term
+registry: `TAXONOMY.md`. Seat stores and sync: `SYNC.md`.
 
 ## Architecture
 
@@ -34,6 +34,40 @@ Why keep it: the graph is derived, so the pin risks a rebuild,
 not the record. Why not replace it now: a replacement must pass
 the same checks first, and the log makes that a replay, not a
 migration.
+
+## Taxonomy and the term registry
+
+One taxonomy serves every seat. A fact has one partition, one
+predicate from a closed set of fifteen, one standing
+(`binding`, `proposed`, or `rejected`), a source, and a date or
+an explicit unknown date. The closed predicate set is the point:
+a `PROHIBITED` fact surfaces in every brief with certainty, not
+by similarity score. The gate refuses any predicate outside the
+set, and no fact is forced into a stronger class than its text
+states. `RELATED_TO` is the honest class for recorded history.
+Entity types, classification rules, and each predicate with its
+why and why-not are in `TAXONOMY.md`.
+
+The registry is the record of terms and their standing. Seed
+terms are canonical by approval. A new term enters the registry
+as provisional: searchable at once, but it fires no trigger
+until promotion, so meaning is not fixed by one statement. The
+gap list covers the wait — every brief carries binding
+prohibitions and approval rules that use provisional terms, so
+a new prohibition still warns. Promotion is earned, not timed
+by hand alone: provisional to active needs use in three distinct
+sessions over at least two weeks; active to canonical needs six
+months active plus an adversarial review pass. Terms on the gap
+list take a fast track to owner approval in the weekly review.
+Every registry change is a `VocabularyChange` event in the log
+with a rollback id and window, so the registry rebuilds by
+replay like everything else. There is no side file to drift.
+
+```sh
+bin/im weekly-review --partition main
+bin/im digest --partition main
+bin/im promote --partition main --term <term>
+```
 
 ## Install
 
