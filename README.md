@@ -100,6 +100,60 @@ The agent or its harness pulls the brief at those moments.
 The predicates decide what the brief must carry. They do not
 make the call by themselves.
 
+## User journeys
+
+The parts above serve four journeys. Each journey is what
+using the system looks like, step by step, for the person
+and for the agent seat.
+
+### Journey: starting a task
+
+1. The person gives the agent a task.
+2. The agent pulls the brief. The `task_start` trigger fires.
+3. Binding facts surface first: prohibitions, governing
+   rules, and due dates.
+4. The agent works inside those rules.
+5. A new fact goes to the seat outbox as `proposed`.
+
+![Five numbered steps: a person hands an agent a task card; the agent pulls a brief from its store; prohibited, governed-by, and due-on fact cards surface; the agent works inside a boundary with those cards pinned above the desk; a new proposed card goes into the outbox tray.](docs/images/journey-task-start.png)
+
+### Journey: before a send
+
+1. The agent drafts a message.
+2. The `send_or_draft` trigger fires before the send.
+3. Approval and prohibition facts surface.
+4. The agent stops and asks the person. This step is the
+   point of the journey.
+5. The person approves. The message goes out.
+
+![Five numbered steps: an agent drafts a message; a before-send gate lights up; approval and prohibition fact cards surface; in an amber panel the agent stops with hand raised and asks the person; the person approves and the message goes out through the open gate.](docs/images/journey-before-send.png)
+
+### Journey: a correction
+
+1. The person corrects a fact.
+2. The old engram is marked superseded. It is never edited.
+   It stays readable.
+3. The new engram is appended with its provenance.
+4. The next brief shows the new fact.
+5. Every seat receives it on sync.
+
+![Five numbered steps: a person points at a fact card to correct it; the old card stays readable in the ledger with a superseded tag; a new fact card with a provenance tag is appended below it; the next brief carries the new card on top; three seat stores each receive the same card.](docs/images/journey-correction.png)
+
+### Journey: a new seat joins
+
+1. A new machine or agent seat arrives.
+2. Its store is seeded from the aggregation.
+3. The instruction block is placed in its instruction file.
+4. Its first brief returns the same binding facts as every
+   other seat.
+5. It records to its outbox and syncs back.
+
+![Five numbered steps: a new empty desk and store; fact cards pour from the aggregation into the new store; an instruction sheet is pinned above the desk; the new agent pulls a brief with the same binding cards; it records a card to its outbox and syncs back.](docs/images/journey-new-seat.png)
+
+The honest limit stands in every journey: no harness hook
+forces a trigger to fire. The agent or its harness pulls
+the brief at those moments.
+
 ## Install
 
 Needs Python 3.11 or later, on Linux, macOS, or WSL.
