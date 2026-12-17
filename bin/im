@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Run the institutional-memory CLI from this checkout.
-# Data lives in $IM_ROOT (default: ./institutional-memory-data).
+# Data lives in $IM_ROOT (default: ./institutional-memory-data from the caller's cwd).
 # Set IM_PYTHON to a Python with the dependencies installed.
+# The checkout supplies imports; this wrapper does not change the working directory.
+# exec preserves CLI exit behavior, and "$@" forwards arguments without re-splitting.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"

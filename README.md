@@ -14,11 +14,16 @@ its provenance: who stated it, and where. Facts sit behind partition walls, one 
 project, in a log that only grows. Before work starts, an agent
 gets a brief. Binding rules come first. Proposed facts are
 labelled, and they do not bind. When a fact changes, a
-correction supersedes it. History is never edited, and the
-record does not compress when a conversation compresses.
+correction supersedes it. History is retained except for
+owner-ordered redaction. The record does not compress when a
+conversation compresses.
 
-Design and decisions: `docs/DESIGN.md`. Taxonomy and term
-registry: `TAXONOMY.md`. Agent stores and sync: `SYNC.md`.
+Design and decisions: [design notes](docs/DESIGN.md). Taxonomy and term
+registry: [taxonomy](TAXONOMY.md). Agent stores and sync: [sync guide](SYNC.md).
+For callable signatures, data shapes, and runnable fictional examples, use
+the [API reference](docs/API.md). Changes follow the
+[documentation standard](docs/DOCUMENTATION.md) and
+[contributor guide](CONTRIBUTING.md).
 
 ## Architecture
 
@@ -66,9 +71,11 @@ of entities would not tell anyone what to do next.
 
 That is why the relationship set is typed, MECE, and evolving.
 A new kind of organizational action needs its verb. Without
-it, the fact still lands under `RELATED_TO`, searchable at
+it, callers record the fact under `RELATED_TO`, searchable at
 once. What is lost is exactness: no trigger can fire on it
 with certainty.
+Typed retrieval is the design goal; current brief triggers are labels,
+as described under [Engrams and proactive predicates](#engrams-and-proactive-predicates).
 
 One taxonomy serves every person and agent. A fact has one
 partition, one predicate, and one standing: `binding`,
@@ -84,31 +91,37 @@ and activities keep producing new kinds of relationships, so the
 set evolves with the work.
 
 A new relationship is captured at once under `RELATED_TO`. It
-enters the registry as a provisional term on the gap list, and
-writing is never blocked. Promotion is the MECE check. The
+enters the registry when named in the fact's terms; a predicate
+candidate needs explicit registration with `--kind predicate`.
+The gap list carries binding prohibitions and approval rules on
+noncanonical terms. The fallback avoids an unknown-predicate refusal;
+content and provenance gates still apply. Promotion is the MECE review policy. The
 candidate must show three things. No overlap with an existing
 predicate. A coverage gain over `RELATED_TO`. And trigger
 value in a brief or gate decision. A promotion expands the canonical set as a
 log event, so every agent replays to the same set.
+The code records promotion decisions; it does not perform these semantic checks.
 
-A new verb does not enter on one person's say-so. It passes
-through filtering first. The gap list holds it where briefs
+Under the review policy, a new verb passes through filtering
+first rather than entering on one person's say-so. The gap list holds restrictions where briefs
 can warn. Weekly review tests it against the work. Promotion
 to canonical ends the filtering. What remains is one common
 taxonomy for the organization. Every person and agent uses
 the same set of verbs. The same verb means the same action
 everywhere.
 
-At any moment, the canonical set is exact. A `PROHIBITED` fact
-surfaces in every brief with certainty, not by similarity
-score. The gate refuses any predicate outside the canonical
+At any moment, the accepted canonical set is exact. An eligible binding
+`PROHIBITED` fact from the selected partition, or flagged global source,
+surfaces through exact selection rather than similarity score.
+The gate refuses any predicate outside the canonical
 set of that moment. It reads that set from registry replay:
 the seed fifteen, plus each term marked `kind="predicate"`
 and promoted to canonical in the log. A
 canonical entity term never passes as a predicate. Rollback
 demotes the term to provisional and records the promotion it
-undoes. Replay then removes it from the set, and facts already
-recorded stay readable.
+undoes. Replay then removes a non-seed predicate term from the set.
+The fifteen seed predicates remain accepted even after demotion.
+Facts already recorded stay readable.
 
 No fact is forced into a stronger class than its text states.
 The `RELATED_TO` share is the health measure. When it rises,
@@ -118,20 +131,22 @@ why-not are in `TAXONOMY.md`.
 
 The registry is the record of terms and their standing. Seed
 terms are canonical by approval. A new term enters as
-provisional. It is searchable at once. But it fires no trigger
-until promotion, because meaning is not fixed by one
-statement. The
-gap list covers the wait. Every brief carries binding
+provisional. Its facts are searchable at once. Canonical meaning
+requires review under the policy, rather than one statement.
+The gap list covers the wait. Every brief carries eligible binding
 prohibitions and approval rules that use provisional terms, so
 a new prohibition still warns.
 
-Promotion is earned, not timed by hand alone. Provisional to
-active needs use in three distinct sessions over at least two
-weeks. Active to canonical needs six months active, plus an
-adversarial review pass. Terms on the gap list take a fast
-track to owner approval in the weekly review. Every registry
-change is a `VocabularyChange` event in the log, with a
-rollback id and window. So the registry rebuilds by replay
+Weekly-review eligibility uses recording history. Provisional to active
+needs three distinct fact-recording dates and an earliest
+date at least fourteen days old. Active to canonical checks
+182 days since the first registry date, not time spent active,
+plus the caller's adversarial-pass assertion. Terms on the gap list
+are fast-track suggestions for owner review, not automatic promotions.
+Direct `promote` bypasses these thresholds.
+Explicit registry changes are `VocabularyChange` events. Promotion commands
+record rollback ids; weekly moves also record windows, without enforcing them.
+So the registry rebuilds by replay
 like everything else. There is no side file to drift.
 
 ![A fact card with subject, predicate, and object fields, its predicate chosen from the canonical row of labelled slots; binding and proposed standing badges; below, a term moves from provisional through active to canonical across two gates, with a gap list tag on the provisional stage.](docs/images/taxonomy-registry.png)
@@ -149,29 +164,29 @@ bin/im promote --partition main --term <TERM> --kind predicate
 
 An engram is one durable fact trace: a typed fact with its
 provenance, written once into the log. A correction supersedes
-it. It is never edited. The conversation can compress and
+it without editing it. Owner redaction is the removal exception.
+The conversation can compress and
 fade, but the engram stays whole, with its source.
 
-Proactive predicates fire retrieval before the agent asks. A
-canonical predicate is bound to a trigger moment, and the
-trigger declares retrieval. It never declares an action. The
-trigger moments are `task_start`, `send_or_draft`,
-`person_named`, and `context_restore`. Every trigger returns
-the binding floor: the prohibitions and approval rules. It
-also returns the predicates matched to that moment. A
-provisional term fires no trigger until promotion. The gap
-list covers the wait, so a new prohibition still warns.
+Proactive retrieval is the harness policy: pull a brief before
+the agent asks or acts. The suggested moments are `task_start`,
+`send_or_draft`, `person_named`, and `context_restore`.
+The current CLI accepts a trigger label and echoes it; the label
+does not change selection or run an action. Every brief returns
+the same uncapped binding floor, ordered by predicate and context.
+The gap list carries binding prohibitions and approval rules on
+noncanonical terms, so a new prohibition still warns.
 
 ```sh
 bin/im brief --partition main --trigger send_or_draft \
   --context "draft a reply to a named person"
 ```
 
-![A conversation compresses into a thin faded strip while an engram fact card with a provenance tag stays intact; below, four trigger gates pull prohibited, governed-by, and due-on fact cards into a brief automatically, with no request step in between.](docs/images/engram-proactive-predicates.png)
+![Conceptual workflow: conversation compression leaves the fact trace intact, and a harness pulls a brief at four suggested trigger moments.](docs/images/engram-proactive-predicates.png)
 
 The honest limit: no harness hook forces a trigger to fire.
 The agent or its harness pulls the brief at those moments. The
-predicates decide what the brief must carry. They do not make
+predicate and standing rules decide what the brief must carry. They do not make
 the call by themselves.
 
 ## User journeys
@@ -180,6 +195,8 @@ Four journeys show what this looks like in use. Each one is
 ordinary organizational work: a meeting, a commitment, a
 changed decision, a new team member. Each step says what the
 memory does, for people and for agents.
+These are intended workflows with an agent or harness making the calls;
+the illustrations do not add automatic execution or approval enforcement.
 
 ### Journey: a meeting decision
 
@@ -247,6 +264,7 @@ git clone https://github.com/hwillGIT/institutional-memory.git
 cd institutional-memory
 python3 -m venv .venv
 .venv/bin/pip install -e .
+export IM_PYTHON="$PWD/.venv/bin/python"
 export IM_ROOT="$PWD/institutional-memory-data"
 mkdir -p "$IM_ROOT"
 cp im.config.example.json "$IM_ROOT/im.config.json"
@@ -267,6 +285,11 @@ actor, and the aggregator name.
 Environment variables override the file: `IM_PARTITIONS`,
 `IM_GLOBAL_PARTITION`, `IM_RESTRICTED_PARTITIONS`,
 `IM_OWNER_ACTOR`, `IM_AGGREGATOR`.
+These values are captured at Python import time. Owner and writer
+names are local labels, not authenticated identities. Use trusted
+relative partition names and control access to the root and configuration.
+`verify` is stateful: it can append a probe, create a backup, and
+replace projections. Inspect its JSON counts and failures.
 
 ## Seed
 
@@ -280,7 +303,11 @@ bin/im health
 ```
 
 Facts enter as proposed, unless the seed says binding and the
-actor is the owner. The gate runs on every fact.
+actor matches the configured owner label. That match does not
+authenticate the source. The gate runs on every fact; it does not
+comprehensively validate standing values. Seed ingestion appends
+lines independently and does not rebuild projections. A later malformed
+line can fail after earlier facts persist.
 
 ## The brief at task start
 
@@ -295,7 +322,11 @@ bin/im brief --partition main --context "draft a reply to a named person"
 ```
 
 Each brief states its status near the top. `COMPLETE` means
-every binding rule is shown. Do not send on any other status.
+the implementation has returned its uncapped binding section from
+valid replayed records. The current code always emits this literal,
+even when damaged lines were skipped. Check `health` for damage;
+the status is not an approval, authenticity, or send-safety verdict.
+The harness must enforce any before-send policy itself.
 
 ![An agent receives one brief document with binding rules first and proposed facts labelled non-binding below, while a gate refuses incoming fact cards that carry no source.](docs/images/brief.png)
 
@@ -314,7 +345,9 @@ bin/im record-activity --partition main \
 A fact names a subject, a predicate, and an object. It also
 names its source and who stated it. No source, no fact: the
 gate refuses it. Credential-shaped content is refused too. A
-restricted partition refuses restricted content, fail closed.
+restricted partition refuses content matching its configured
+restricted regex. These pattern checks are heuristic, not a complete
+secret or sensitive-data classifier.
 
 ```sh
 bin/im record-fact --partition main \
@@ -324,9 +357,11 @@ bin/im record-fact --partition main \
   --actor owner --source "owner ruling, stated date"
 ```
 
-Facts from the owner's own words can bind at once. Facts from
-agents or outside content stay proposed, and they show as
-awaiting the owner. They do not bind.
+Owner-attributed facts bind by default when the actor and writer
+match the configured owner and aggregator. Other labels default
+to proposed. Explicit `--standing binding` overrides that default
+without an authority check; callers must enforce the owner-approval policy.
+Proposed prohibitions and approval rules show as awaiting the owner.
 
 ## Search
 
@@ -334,14 +369,19 @@ awaiting the owner. They do not bind.
 bin/im search --partition main --query "release notes owner"
 ```
 
-Search uses full text and MiniLM similarity together. But a
+Search combines available full-text and MiniLM scores with
+lexical matching over replay. Embeddings can be absent, and stale
+projections can affect ranking. Search does not filter standing or dates. A
 near fact is not a binding fact. Each result is labelled with
 its standing, and ended facts name their successor.
 
 ## Correct or end a fact
 
 A correction writes a new fact and supersedes the old one.
-Both events commit together, or neither commits.
+Both events pass validation in one locked append call. Gate refusal
+writes neither prepared event, but serialization, I/O, or fsync
+failure can leave a partial batch. Replay does not check batch completeness.
+The CLI's replay-derived successor id is not reserved against concurrent writes.
 
 ```sh
 bin/im supersede --partition main --fact-id <old-fact-id> \
@@ -361,10 +401,12 @@ Each agent records new facts in its own store outbox, one JSON
 line per fact. The aggregation pulls every agent outbox on
 every machine. It unions the facts with agent and machine
 provenance, then redistributes the logs to every agent store.
-Nothing is overwritten, and standing never rises in sync. So
-no agent drifts after a sync. Full detail: `SYNC.md`.
+Accepted facts append locally and standing never rises in sync.
+Redistribution overwrites matching remote files; it is not a remote-log
+merge or a verified consistent snapshot. Coordinate outbox writers and
+overlapping syncs externally. Full detail: [SYNC.md](SYNC.md).
 
-![A circular loop: agent outboxes feed an aggregation that unions facts, the aggregated logs redistribute to every agent store, and nothing is overwritten.](docs/images/sync-loop.png)
+![Conceptual sync loop: outboxes feed local aggregation and aggregate logs redistribute to seat stores; matching remote files are overwritten.](docs/images/sync-loop.png)
 
 ```sh
 cp sync.config.example.json sync.config.json
@@ -375,8 +417,8 @@ python3 bin/sync-seats.py
 ## Promotion and the weekly review
 
 New terms start provisional. They are searchable at once, but
-they fire no trigger until promotion. This lag is intended.
-The gap list covers the wait: each brief carries binding
+canonical status requires review under the policy. This lag is intended.
+The gap list covers the wait: each brief carries eligible binding
 prohibitions and approval rules that use provisional terms.
 
 ```sh
@@ -398,9 +440,14 @@ bin/im health
 ```
 
 Backup copies the partition logs with a manifest. Restore
-checks checksums and rebuilds derived stores by replay. Keep a
-second copy on another machine. The sync script refreshes one
-for you.
+extracts first, then checks payload checksums with assertions.
+It does not check lengths or manifest agreement, rebuild stores,
+or switch the active root. Keep configuration separately. Select the
+restored root in a new process and run `rebuild --partition` for each
+partition with dependencies installed. `verify` above still uses the
+currently configured root. Neither backup nor restore takes the append lock.
+Keep a second copy on another machine; the sync script can refresh an
+optional configured backup directory.
 
 ## Redaction
 
@@ -410,8 +457,12 @@ bin/im redact --partition main --fact-id <fact-id> \
 ```
 
 Redaction removes content that should not have entered. Only
-the owner orders it. A tombstone keeps the id, the reason, and
-a hash, and the same removal must run on backups you keep.
+the owner should order it; code checks only the local `ordered-by`
+label. This is the history-rewriting exception. A tombstone keeps
+the id, reason, and content hash. Rewrites are unlocked and not atomic;
+later rebuild failure does not restore removed content. Backups,
+external copies, and related references are not scrubbed automatically.
+Remove retained copies separately; this is not secure filesystem erasure.
 
 ## Tests
 
@@ -431,6 +482,9 @@ can miss a fact, and it can return near misses. The exact
 path, not similarity, decides what binds. The file lock is
 POSIX: Linux, macOS, and WSL. Native Windows agent stores sync
 as plain files, so run the aggregation on a POSIX machine.
+Only appends take the advisory lock; readers and multi-file operations
+need external coordination. Checksums detect corruption, not who wrote
+the record. No server authentication or automatic approval enforcement exists.
 Kuzu is pinned and archived upstream. The log allows a later
 exit by replay.
 

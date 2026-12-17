@@ -3,6 +3,9 @@
 One taxonomy serves every person and agent. A fact has one partition, one
 predicate, and one standing. A fact also has a source and a date, or
 it says the date is unknown.
+These are classification and governance rules for callers. The
+[API reference](docs/API.md) and [source contracts](im/core.py) distinguish
+the checks implemented by the gate from the policy a harness must enforce.
 
 ## Partitions
 
@@ -17,13 +20,17 @@ You name your own partitions in `im.config.json`. Two are special:
   Why: a rule that binds everywhere is stored once.
   Why not copy it everywhere: copies drift apart.
 - A restricted partition refuses restricted content at the gate.
-  The check fails closed. If it cannot decide, it refuses.
+  The implemented check refuses matches to its configured restricted regex.
+  It is a heuristic, not a classifier that can detect every sensitive item.
   Why: some content must never enter some partitions.
   Why not review after write: written content is already held.
 
 Classification rule: the named project wins over the file.
 No project named means the default partition. It is never forced
 elsewhere.
+Callers apply this rule. The CLI requires an explicit configured partition;
+it does not infer a project or classify files. Partition names are trusted
+local configuration, and membership is not access control.
 
 ## Predicates
 
@@ -80,9 +87,12 @@ without forcing a false class. Those relationships are real.
 The set must grow to state them, or the record lies by class.
 
 Capture never waits for the set to grow. The fact is recorded
-at once under `RELATED_TO`. The new relationship enters the
-registry as a provisional term, on the gap list. Writing is
-never blocked by a missing predicate.
+by the caller under `RELATED_TO`, with the candidate named in `terms`.
+The fact registers a provisional term; explicit `--kind predicate`
+registration marks it as a relationship candidate. The gap list contains
+binding prohibitions and approval rules on noncanonical terms, not every
+candidate relationship. An unknown predicate is refused rather than
+automatically rewritten to `RELATED_TO`; other content gates still apply.
 Why: a blocked write loses the fact. A remainder class keeps
 it, searchable, until the set can state it exactly.
 
@@ -101,13 +111,17 @@ show three things:
 A candidate that passes expands the canonical set. The
 expansion is a `VocabularyChange` event in the log, with a
 rollback id. Every agent replays to the same set.
+MECE, coverage, and trigger-value checks are human/harness review policy.
+The implementation records the decision; direct promotion does not verify
+those semantic tests, and weekly review uses the thresholds below.
 Why: every agent must refuse and accept the same words.
 Why not a config edit per agent: copies drift; the log does not.
 
 Evolution also splits, merges, and deprecates. A predicate
 that grows two meanings splits. Two predicates that converge
 merge. One that stops earning its place deprecates. Old facts
-are never rewritten. A mapping in the log carries retrieval
+are not rewritten by vocabulary evolution. Owner redaction remains the
+history-removal exception. A mapping in the log carries retrieval
 from the old predicate to the new one. Split, merge, and
 deprecate mappings are designed. They are not yet in code.
 No mapping is read today. Promotion and rollback are in code.
@@ -145,16 +159,27 @@ Why not a type field on every fact: the subject and source carry it.
   Why not agent reports: an agent report can be wrong.
 - `proposed`: recorded history and agent findings.
   Proposed facts are searchable at once. They do not bind.
-  Promotion to binding needs the owner or the weekly review.
-- `rejected`: the owner ruled against it. Briefs never show it.
+  A fact-standing review needs owner approval under this policy.
+- `rejected`: the owner ruled against it. Exact brief sections omit it;
+  unfiltered nearby/search hits can still show it with its standing.
+
+Standing is separate from term status. Weekly review promotes vocabulary,
+not fact standing. Core replay applies a supplied `Review` standing without
+authenticating its actor. `record-fact` defaults to binding for matching
+owner/aggregator labels, but explicit binding is accepted from other labels.
+Owner labels are local strings, not authenticated identities or proof that
+words were heard. Seed and sync have their own documented standing rules.
 
 ## Term governance
 
 Seed terms are canonical by approval. New terms start provisional.
-They are searchable at once. A provisional term fires no trigger
-until promotion. The gap list covers the wait in every brief.
+The fifteen seed predicates are always in the accepted predicate set;
+fact ingestion does not automatically canonicalize entity terms.
+New terms remain searchable through their facts. The gap list covers the wait in every brief.
 It lists binding prohibitions and approval rules on new terms.
 Promotion runs in the weekly review, with rollback ids.
+Trigger moments are advisory retrieval policy. The current brief's trigger
+label is metadata only; promotion does not install or execute a trigger hook.
 Why not canonical at once: meaning is not fixed in one statement.
 Why not hidden until promotion: the gap list must warn first.
 
@@ -170,19 +195,24 @@ who promoted a term, when, and under what review.
 
 Lifecycle, with thresholds:
 
-- Seed terms are canonical by approval at ingest.
+- The seed predicate set is canonical by policy and built into the gate.
 - A new term is provisional. It is searchable at once.
-  It fires no trigger. Briefs carry it on the gap list when a
+  Briefs carry it on the gap list when a
   binding prohibition or approval rule uses it.
-- Provisional to active: use in three distinct sessions over
-  at least two weeks. The weekly review makes the move.
-- Active to canonical: six months active, plus an adversarial
-  review pass recorded in the review. Without the pass, the
-  term is deferred and the digest says so.
+- Provisional to active: at least three distinct fact-recording dates,
+  with the earliest at least fourteen days old. These are calendar dates,
+  not application sessions or a required two-week span between uses.
+  The weekly review makes the move.
+- Active to canonical: active status and at least 182 days since the
+  first registry date, not six months spent active. The caller must supply
+  `--adversarial-pass`; no independent review evidence is verified.
+  Without that assertion, the term is deferred and the digest says so.
 - Gap-list terms take the fast track: the weekly digest lists
-  them for owner approval ahead of the thresholds.
+  suggestions for owner approval. Listing alone does not promote a term
+  or relax either threshold.
 - Every automatic move carries a rollback id and a window:
   seven days at tier 1, fourteen days at tier 2.
+  These are metadata; no window or rollback executor is enforced.
 - The owner can promote directly at any time with
   `bin/im promote --partition <name> --term <term>`.
   That move is also a log event, with its source stated.
@@ -201,17 +231,29 @@ Lifecycle, with thresholds:
 - Rollback demotes the term. Run `bin/im promote --partition
   <name> --term <TERM> --to provisional`. The move records
   `rollback_of` with the promotion it undoes. Replay then
-  removes the predicate from the canonical set. New facts
-  with it are refused again. Facts already recorded stay in
-  the log. They stay readable in briefs and search. History
-  is never rewritten.
+  removes a non-seed predicate from the canonical set. New facts
+  with it are refused again. The fifteen seed predicates remain accepted.
+  Facts already recorded stay in the log, readable in briefs and search.
+  Vocabulary rollback does not rewrite history.
 - Order inside a batch matters. A `VocabularyChange` earlier
   in a batch counts for facts later in that batch. A fact
   before its promotion in the same batch is refused. A
-  refused batch writes none of its events.
+  gate-refused batch writes none of its prepared log events, though
+  rejection metadata and shared-payload mutation can remain. A later
+  serialization, write, or fsync error can leave a partial batch.
+
+Review candidates are selected once. Each move is appended and fsynced
+separately; later move or digest-file failures do not undo earlier moves.
+There is no review-wide lock, automatic schedule, or projection rebuild.
+Explicit `promote` bypasses review thresholds and uses a local owner label.
+See [promotion contracts](im/promotion.py) for the date and failure boundaries.
 
 The digest is the registry's review surface. It lists fast-track
-terms, what moved, what was deferred and why, and the gap list.
+suggestions supplied by weekly review, what moved, what was deferred and
+why, and the gap list. Standalone `digest` does not compute fast-track
+suggestions. Its ten decision slots prioritize proposed facts, then
+contradictions, then suggestions; the heading's oldest-first wording
+does not describe a global age sort.
 Nothing in a digest binds by default.
 
 ## Dates
@@ -221,3 +263,8 @@ A future date is a deadline, not a stated date.
 It goes in `effective_at` and in the provenance text.
 No date in the source means provenance says "date unknown".
 No date is invented to fill the field.
+Callers supply these meanings. CLI and seed date fields pass through
+without normalization. `in_force` compares ISO date strings lexically;
+freshness and promotion age calculations parse dates and can raise on
+invalid values. A dated brief uses fully replayed state, not a historical
+cutoff that reverses later reviews, supersessions, or vocabulary changes.
