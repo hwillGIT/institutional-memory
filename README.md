@@ -1,87 +1,138 @@
 # institutional-memory
 
-Durable memory for an agent team. Typed facts with provenance, in
-partition walls, in an append-only log. Before work starts, an agent
-gets a brief: binding rules first, proposed facts labelled and
-non-binding. A correction supersedes an old fact. History is never
-edited. The record does not compress when a conversation compresses.
+A team makes a decision in a meeting. Three weeks later, a
+different person starts the work and asks the same question
+again. This system exists to stop that.
+
+It keeps durable memory for a team of people and agents. The
+memory is built on relationships, because relationships are
+where the work lives. A list of people, decisions, and
+documents does nothing on its own. What matters is who decided,
+who owns the work, what is due, and what needs approval first.
+So each fact is typed by its relationship, and each one carries
+its provenance: who stated it, and where. Facts sit behind partition walls, one wall per
+project, in a log that only grows. Before work starts, an agent
+gets a brief. Binding rules come first. Proposed facts are
+labelled, and they do not bind. When a fact changes, a
+correction supersedes it. History is never edited, and the
+record does not compress when a conversation compresses.
 
 Design and decisions: `docs/DESIGN.md`. Taxonomy and term
 registry: `TAXONOMY.md`. Agent stores and sync: `SYNC.md`.
 
 ## Architecture
 
-Each agent keeps its own store. One aggregation unions the agent
-stores with provenance. Partitions are walls between projects:
-one project's facts do not leak into another project's brief.
-Global standing rules live once, in the global partition.
-Only facts flagged global cross into other briefs.
+Each agent keeps its own store, and one aggregation unions those
+stores with provenance attached. Partitions are walls between
+projects, so one project's facts do not leak into another
+project's brief. Standing rules that bind everywhere live once,
+in the global partition. Only facts flagged global cross into
+other briefs.
 
 ![Three agents each hold their own store; arrows with provenance tags union into one central aggregation, which feeds three walled partitions whose facts do not cross the walls.](docs/images/architecture.png)
 
 ## The log is the truth
 
-Each partition holds one append-only log. The log is the truth.
-A Kuzu graph projection and a SQLite similarity store derive from
-it. Derived stores rebuild by replaying the log. Only the log must
-survive. The rest can be rebuilt.
+Each partition holds one append-only log, and the log is the
+truth. A Kuzu graph projection and a SQLite similarity store
+derive from it. Both rebuild by replaying the log, so only the
+log must survive. The rest can be rebuilt.
 
 ![One central log labelled as truth, with a graph store and a similarity store derived from it and rebuilt by replay; a new entry supersedes an old entry, which stays visible and is never edited.](docs/images/append-only-log.png)
 
-Kuzu is pinned at 0.11.3. Upstream archived Kuzu on 2025-10-10.
-No upstream fixes come. The log allows a later exit by replay.
-Why keep it: the graph is derived, so the pin risks a rebuild,
-not the record. Why not replace it now: a replacement must pass
-the same checks first, and the log makes that a replay, not a
-migration.
+Kuzu is pinned at 0.11.3. Upstream archived Kuzu on 2025-10-10,
+so no upstream fixes come. The log allows a later exit by
+replay. Why keep it? The graph is derived, so the pin risks a
+rebuild, not the record. Why not replace it? A replacement must
+pass the same checks first, and the log makes that a replay,
+not a migration.
 
 ## Taxonomy and the term registry
 
-One taxonomy serves every person and agent. A fact has one partition, one
-predicate, one standing (`binding`, `proposed`, or `rejected`),
-a source, and a date or an explicit unknown date. The fifteen
-predicates are the seed set, MECE at seed time: mutually
-exclusive, each with a why-not against its nearest neighbour,
-and collectively exhaustive only with `RELATED_TO` as the
-honest remainder. MECE is a property at a point in time, not
-a frozen list. Interactions, decisions, and activities keep
-producing new kinds of relationships, so the set evolves.
-A new relationship is captured at once under `RELATED_TO` and
-enters the registry as a provisional term on the gap list;
-writing is never blocked. Promotion is the MECE check: no
-overlap with an existing predicate, a coverage gain over
-`RELATED_TO`, and trigger value in a brief or gate decision.
-A promotion expands the canonical set as a log event, so
-every agent replays to the same set. At any moment the
-canonical set is exact: a `PROHIBITED` fact surfaces in every
-brief with certainty, not by similarity score, and the gate
-refuses any predicate outside the canonical set of that
-moment. The gate reads that set from registry replay: the
-seed fifteen plus each term marked `kind="predicate"` and
-promoted to canonical in the log. A canonical entity term
-never passes as a predicate. Rollback demotes the term to
-provisional and records the promotion it undoes; replay
-then removes it from the set, and facts already recorded
-stay readable. No fact is forced into a stronger class
-than its text states. The `RELATED_TO` share is the health measure: rising
-means the set falls behind the work. Entity types,
+Relationships come first, because they carry the action.
+People, decisions, projects, documents, and deadlines are
+nouns. On their own they are only a list. Nothing acts until a
+relationship connects them. The relationships are the verbs of
+the organization. Who decided? Who owns? What is due, and what
+blocks what? What must not happen, and what needs approval?
+
+Follow one thread. A decision comes out of a meeting, and it
+is `DECIDED_BY` the people in it. The work is `OWNED_BY` a
+person and `DUE_ON` a date. A commitment
+`REQUIRES_APPROVAL`, a named approval, before it goes out. A document `SUPERSEDES` an
+earlier one. The brief is useful because it
+carries these connections to the person starting work. A list
+of entities would not tell anyone what to do next.
+
+That is why the relationship set is typed, MECE, and evolving.
+A new kind of organizational action needs its verb. Without
+it, the fact still lands under `RELATED_TO`, searchable at
+once. What is lost is exactness: no trigger can fire on it
+with certainty.
+
+One taxonomy serves every person and agent. A fact has one
+partition, one predicate, and one standing: `binding`,
+`proposed`, or `rejected`. It also has a source, and a date or
+an explicit unknown date.
+
+The fifteen predicates are the seed set. They are MECE at seed
+time. They are mutually exclusive, each with a why-not against
+its nearest neighbour. They are collectively exhaustive only
+with `RELATED_TO` as the honest remainder. But MECE is a property
+at a point in time, not a frozen list. Interactions, decisions,
+and activities keep producing new kinds of relationships, so the
+set evolves with the work.
+
+A new relationship is captured at once under `RELATED_TO`. It
+enters the registry as a provisional term on the gap list, and
+writing is never blocked. Promotion is the MECE check. The
+candidate must show three things. No overlap with an existing
+predicate. A coverage gain over `RELATED_TO`. And trigger
+value in a brief or gate decision. A promotion expands the canonical set as a
+log event, so every agent replays to the same set.
+
+A new verb does not enter on one person's say-so. It passes
+through filtering first. The gap list holds it where briefs
+can warn. Weekly review tests it against the work. Promotion
+to canonical ends the filtering. What remains is one common
+taxonomy for the organization. Every person and agent uses
+the same set of verbs. The same verb means the same action
+everywhere.
+
+At any moment, the canonical set is exact. A `PROHIBITED` fact
+surfaces in every brief with certainty, not by similarity
+score. The gate refuses any predicate outside the canonical
+set of that moment. It reads that set from registry replay:
+the seed fifteen, plus each term marked `kind="predicate"`
+and promoted to canonical in the log. A
+canonical entity term never passes as a predicate. Rollback
+demotes the term to provisional and records the promotion it
+undoes. Replay then removes it from the set, and facts already
+recorded stay readable.
+
+No fact is forced into a stronger class than its text states.
+The `RELATED_TO` share is the health measure. When it rises,
+the set is falling behind the work. Entity types,
 classification rules, and each predicate with its why and
 why-not are in `TAXONOMY.md`.
 
 The registry is the record of terms and their standing. Seed
-terms are canonical by approval. A new term enters the registry
-as provisional: searchable at once, but it fires no trigger
-until promotion, so meaning is not fixed by one statement. The
-gap list covers the wait — every brief carries binding
+terms are canonical by approval. A new term enters as
+provisional. It is searchable at once. But it fires no trigger
+until promotion, because meaning is not fixed by one
+statement. The
+gap list covers the wait. Every brief carries binding
 prohibitions and approval rules that use provisional terms, so
-a new prohibition still warns. Promotion is earned, not timed
-by hand alone: provisional to active needs use in three distinct
-sessions over at least two weeks; active to canonical needs six
-months active plus an adversarial review pass. Terms on the gap
-list take a fast track to owner approval in the weekly review.
-Every registry change is a `VocabularyChange` event in the log
-with a rollback id and window, so the registry rebuilds by
-replay like everything else. There is no side file to drift.
+a new prohibition still warns.
+
+Promotion is earned, not timed by hand alone. Provisional to
+active needs use in three distinct sessions over at least two
+weeks. Active to canonical needs six months active, plus an
+adversarial review pass. Terms on the gap list take a fast
+track to owner approval in the weekly review. Every registry
+change is a `VocabularyChange` event in the log, with a
+rollback id and window. So the registry rebuilds by replay
+like everything else. There is no side file to drift.
 
 ![A fact card with subject, predicate, and object fields, its predicate chosen from the canonical row of labelled slots; binding and proposed standing badges; below, a term moves from provisional through active to canonical across two gates, with a gap list tag on the provisional stage.](docs/images/taxonomy-registry.png)
 
@@ -96,20 +147,20 @@ bin/im promote --partition main --term <TERM> --kind predicate
 
 ## Engrams and proactive predicates
 
-An engram is one durable fact trace. It is a typed fact with
-its provenance, written once into the log. A correction
-supersedes it. It is never edited. The conversation can
-compress and fade. The engram stays whole, with its source.
+An engram is one durable fact trace: a typed fact with its
+provenance, written once into the log. A correction supersedes
+it. It is never edited. The conversation can compress and
+fade, but the engram stays whole, with its source.
 
-Proactive predicates fire retrieval before the agent asks.
-A canonical predicate is bound to a trigger moment. The
-trigger declares retrieval. It never declares an action.
-The trigger moments are `task_start`, `send_or_draft`,
+Proactive predicates fire retrieval before the agent asks. A
+canonical predicate is bound to a trigger moment, and the
+trigger declares retrieval. It never declares an action. The
+trigger moments are `task_start`, `send_or_draft`,
 `person_named`, and `context_restore`. Every trigger returns
-the binding floor: prohibitions and approval rules. It also
-returns the predicates matched to that moment. A provisional
-term fires no trigger until promotion. The gap list covers
-the wait, so a new prohibition still warns.
+the binding floor: the prohibitions and approval rules. It
+also returns the predicates matched to that moment. A
+provisional term fires no trigger until promotion. The gap
+list covers the wait, so a new prohibition still warns.
 
 ```sh
 bin/im brief --partition main --trigger send_or_draft \
@@ -119,21 +170,21 @@ bin/im brief --partition main --trigger send_or_draft \
 ![A conversation compresses into a thin faded strip while an engram fact card with a provenance tag stays intact; below, four trigger gates pull prohibited, governed-by, and due-on fact cards into a brief automatically, with no request step in between.](docs/images/engram-proactive-predicates.png)
 
 The honest limit: no harness hook forces a trigger to fire.
-The agent or its harness pulls the brief at those moments.
-The predicates decide what the brief must carry. They do not
-make the call by themselves.
+The agent or its harness pulls the brief at those moments. The
+predicates decide what the brief must carry. They do not make
+the call by themselves.
 
 ## User journeys
 
-The parts above serve four journeys. Each journey is
-organizational work — a meeting, a commitment, a changed
-decision, a new team member — and what the memory does in it,
-step by step, for people and for agents.
+Four journeys show what this looks like in use. Each one is
+ordinary organizational work: a meeting, a commitment, a
+changed decision, a new team member. Each step says what the
+memory does, for people and for agents.
 
 ### Journey: a meeting decision
 
-1. A team meets. The work is discussed.
-2. A decision is made, with an owner and a due date:
+1. A team meets and discusses the work.
+2. The team makes a decision, with an owner and a due date:
    `DECIDED_BY`, `OWNED_BY`, `DUE_ON`.
 3. The agent records the decision as facts. The meeting is
    the provenance.
@@ -152,16 +203,16 @@ step by step, for people and for agents.
    policy, a prior commitment.
 4. The agent stops and asks the responsible person. This
    step is the point of the journey.
-5. The person approves. The commitment goes out. The send
-   is recorded.
+5. The person approves. The commitment goes out, and the
+   send is recorded.
 
 ![Five numbered steps: an agent drafts a message; a before-send gate lights up; requires-approval and prohibited fact cards surface; in an amber panel the agent stops with hand raised and asks the responsible person; approved, sent, and recorded badges close the journey.](docs/images/journey-before-commitment.png)
 
 ### Journey: a decision changes
 
 1. Leadership reverses an earlier decision in a meeting.
-2. The old fact is superseded. It is never edited. It stays
-   readable.
+2. The old fact is superseded. It is never edited, and it
+   stays readable.
 3. The new fact is appended with its provenance.
 4. The next brief for anyone on the project carries the new
    decision.
@@ -178,18 +229,18 @@ step by step, for people and for agents.
    decisions, owners, deadlines, and prohibitions.
 3. They work inside them from day one.
 4. Their own recorded activities join the shared memory.
-5. The team brief includes their facts. The memory grows
+5. The team brief includes their facts, so the memory grows
    with the team.
 
 ![Five numbered steps: a new member arrives at an empty desk; a brief with a binding section is handed over; the new member works on day one under pinned fact cards; recorded cards move from an outbox into shared memory; the team shares one team brief around a table.](docs/images/journey-new-member.png)
 
 The honest limit stands in every journey: no harness hook
-forces a trigger to fire. The agent or its harness pulls
-the brief at those moments.
+forces a trigger to fire. The agent or its harness pulls the
+brief at those moments.
 
 ## Install
 
-Needs Python 3.11 or later, on Linux, macOS, or WSL.
+You need Python 3.11 or later, on Linux, macOS, or WSL.
 
 ```sh
 git clone https://github.com/hwillGIT/institutional-memory.git
@@ -210,15 +261,16 @@ bin/im verify
 export IM_PYTHON="$PWD/.venv/bin/python"
 ```
 
-Name your partitions in `$IM_ROOT/im.config.json`: the partition
-list, the global partition, any restricted partitions, the owner
-actor, and the aggregator name. Environment variables override the
-file: `IM_PARTITIONS`, `IM_GLOBAL_PARTITION`,
-`IM_RESTRICTED_PARTITIONS`, `IM_OWNER_ACTOR`, `IM_AGGREGATOR`.
+Name your partitions in `$IM_ROOT/im.config.json`: the list,
+the global partition, any restricted partitions, the owner
+actor, and the aggregator name.
+Environment variables override the file: `IM_PARTITIONS`,
+`IM_GLOBAL_PARTITION`, `IM_RESTRICTED_PARTITIONS`,
+`IM_OWNER_ACTOR`, `IM_AGGREGATOR`.
 
 ## Seed
 
-Seed facts are JSON Lines: one fact per line, with partition,
+Seed facts are JSON Lines, one fact per line, with partition,
 subject, predicate, object, text, and source. Invented examples
 are in `examples/seed.jsonl`.
 
@@ -227,29 +279,30 @@ bin/im ingest-seed --file examples/seed.jsonl
 bin/im health
 ```
 
-Facts enter as proposed unless the seed says binding and the actor
-is the owner. The gate runs on every fact.
+Facts enter as proposed, unless the seed says binding and the
+actor is the owner. The gate runs on every fact.
 
 ## The brief at task start
 
 Get a brief before work starts, and before any send or draft.
-The brief lists binding rules first. It then lists the gap list,
-later rules, and awaiting items. It ends with nearby facts found
-by search. Proposed facts are labelled. They do not bind.
+The brief lists binding rules first. Then it lists the gap
+list, later rules, and awaiting items, and it ends with nearby
+facts found by search. Proposed facts are labelled. They do
+not bind.
 
 ```sh
 bin/im brief --partition main --context "draft a reply to a named person"
 ```
 
-Each brief states its status near the top. `COMPLETE` means every
-binding rule is shown. Do not send on any other status.
+Each brief states its status near the top. `COMPLETE` means
+every binding rule is shown. Do not send on any other status.
 
 ![An agent receives one brief document with binding rules first and proposed facts labelled non-binding below, while a gate refuses incoming fact cards that carry no source.](docs/images/brief.png)
 
 ## Record
 
-Record activity in the turn it happens: decisions, status changes,
-and promises.
+Record activity in the turn it happens: decisions, status
+changes, and promises.
 
 ```sh
 bin/im record-activity --partition main \
@@ -258,10 +311,10 @@ bin/im record-activity --partition main \
   --source "session record, stated date"
 ```
 
-A fact names a subject, a predicate, and an object. A fact also
-names its source and who stated it. No source, no fact. The gate
-refuses it. Credential-shaped content is refused. A restricted
-partition refuses restricted content, fail closed.
+A fact names a subject, a predicate, and an object. It also
+names its source and who stated it. No source, no fact: the
+gate refuses it. Credential-shaped content is refused too. A
+restricted partition refuses restricted content, fail closed.
 
 ```sh
 bin/im record-fact --partition main \
@@ -272,7 +325,7 @@ bin/im record-fact --partition main \
 ```
 
 Facts from the owner's own words can bind at once. Facts from
-agents or outside content stay proposed. Proposed facts show as
+agents or outside content stay proposed, and they show as
 awaiting the owner. They do not bind.
 
 ## Search
@@ -281,8 +334,8 @@ awaiting the owner. They do not bind.
 bin/im search --partition main --query "release notes owner"
 ```
 
-Search uses full text and MiniLM similarity together.
-A near fact is not a binding fact. Each result is labelled with
+Search uses full text and MiniLM similarity together. But a
+near fact is not a binding fact. Each result is labelled with
 its standing, and ended facts name their successor.
 
 ## Correct or end a fact
@@ -298,18 +351,18 @@ bin/im retire --partition main --fact-id <fact-id> \
   --source "owner ruling, stated date"
 ```
 
-Use `retire` when a fact ends with no replacement.
-Ended facts stay in the log as history.
-Briefs return facts in force by default.
+Use `retire` when a fact ends with no replacement. Ended facts
+stay in the log as history, and briefs return facts in force
+by default.
 
 ## Agent stores and the sync loop
 
-Each agent records new facts in its own store outbox, one JSON line
-per fact. The aggregation pulls every agent outbox on every
-machine, unions facts with agent and machine provenance, and
-redistributes the logs to every agent store. Nothing is
-overwritten. Standing never rises in sync. No agent drifts after
-a sync. Full detail: `SYNC.md`.
+Each agent records new facts in its own store outbox, one JSON
+line per fact. The aggregation pulls every agent outbox on
+every machine. It unions the facts with agent and machine
+provenance, then redistributes the logs to every agent store.
+Nothing is overwritten, and standing never rises in sync. So
+no agent drifts after a sync. Full detail: `SYNC.md`.
 
 ![A circular loop: agent outboxes feed an aggregation that unions facts, the aggregated logs redistribute to every agent store, and nothing is overwritten.](docs/images/sync-loop.png)
 
@@ -321,8 +374,8 @@ python3 bin/sync-seats.py
 
 ## Promotion and the weekly review
 
-New terms start provisional. Provisional terms are searchable at
-once. They fire no trigger until promotion. This lag is intended.
+New terms start provisional. They are searchable at once, but
+they fire no trigger until promotion. This lag is intended.
 The gap list covers the wait: each brief carries binding
 prohibitions and approval rules that use provisional terms.
 
@@ -332,8 +385,8 @@ bin/im digest --partition main
 bin/im promote --partition main --term <term>
 ```
 
-The digest lists decisions needed, what moved, and health counts.
-Nothing in a digest binds by default.
+The digest lists decisions needed, what moved, and health
+counts. Nothing in a digest binds by default.
 
 ## Backup and restore
 
@@ -344,9 +397,10 @@ bin/im verify
 bin/im health
 ```
 
-Backup copies the partition logs with a manifest. Restore checks
-checksums and rebuilds derived stores by replay. Keep a second
-copy on another machine. The sync script refreshes one for you.
+Backup copies the partition logs with a manifest. Restore
+checks checksums and rebuilds derived stores by replay. Keep a
+second copy on another machine. The sync script refreshes one
+for you.
 
 ## Redaction
 
@@ -355,9 +409,9 @@ bin/im redact --partition main --fact-id <fact-id> \
   --reason "<reason>" --ordered-by owner
 ```
 
-Redaction removes content that should not have entered.
-Only the owner orders it. A tombstone keeps the id, the reason,
-and a hash. The same removal must run on backups you keep.
+Redaction removes content that should not have entered. Only
+the owner orders it. A tombstone keeps the id, the reason, and
+a hash, and the same removal must run on backups you keep.
 
 ## Tests
 
@@ -371,13 +425,14 @@ record, supersede, retire, gates, backup/restore, and verify.
 ## Limits, stated plainly
 
 Capture covers what agents call the CLI for. No harness hook
-forces capture before context compression or before every send.
-So an act can happen with no record at all. Similarity can miss a
-fact, and can return near misses. The exact path, not similarity,
-decides what binds. The file lock is POSIX: Linux, macOS, and
-WSL. Native Windows agent stores sync as plain files; run the
-aggregation on a POSIX machine. Kuzu is pinned and archived
-upstream. The log allows a later exit by replay.
+forces capture before context compression or before every
+send. So an act can happen with no record at all. Similarity
+can miss a fact, and it can return near misses. The exact
+path, not similarity, decides what binds. The file lock is
+POSIX: Linux, macOS, and WSL. Native Windows agent stores sync
+as plain files, so run the aggregation on a POSIX machine.
+Kuzu is pinned and archived upstream. The log allows a later
+exit by replay.
 
 ## License
 
