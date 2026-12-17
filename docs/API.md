@@ -396,6 +396,77 @@ If you supply a value for `standing`, the function uses it. Passing `None` uses 
 
 The builder does not read `args.standing`. The CLI passes that option as the separate function argument. As a result, an explicit rule label does not depend on the actor's name. The label and identity limits are described earlier.
 
+### Example: who submits an approval rule?
+
+A team uses `owner` as its owner name. Its record-collection process uses `aggregator` as its writer name. The statement is: “The duty lead must approve public copy.”
+
+Without an explicit choice, the function uses these results:
+
+| Actor name | Writer name | Result |
+| --- | --- | --- |
+| `owner` | `aggregator` | `binding`: rule to follow. Both names match. |
+| `agent-one` | `aggregator` | `proposed`: suggestion. Only the writer name matches. |
+| `owner` | `agent-two` | `proposed`: suggestion. Only the actor name matches. |
+| `agent-one` | `agent-two` | `proposed`: suggestion. Neither name matches. |
+
+Run this example in a fresh Python process. It uses temporary configuration and does not save memory records.
+
+```python
+import os
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+
+with TemporaryDirectory() as root:
+    os.environ.update(
+        IM_ROOT=root, IM_PARTITIONS="main,global",
+        IM_OWNER_ACTOR="owner", IM_AGGREGATOR="aggregator",
+    )
+    from im.cli import fact_event
+
+    statement = SimpleNamespace(
+        actor="owner", writer="aggregator",
+        request_id="fictional-approval-1",
+        source="fictional team rule",
+        subject="public-copy", predicate="REQUIRES_APPROVAL",
+        object="duty-lead",
+        text="The duty lead must approve public copy.",
+        extraction=None, stated_at=None, effective_at=None,
+        expires_at=None, observed_at=None, freshness=None,
+        global_rule=False, tags=None, terms=None,
+    )
+    meanings = {"binding": "rule to follow", "proposed": "suggestion"}
+    cases = [
+        ("owner", "aggregator", "binding"),
+        ("agent-one", "aggregator", "proposed"),
+        ("owner", "agent-two", "proposed"),
+        ("agent-one", "agent-two", "proposed"),
+    ]
+    for actor, writer, expected in cases:
+        statement.actor = actor
+        statement.writer = writer
+        event = fact_event(statement)
+        result = event["payload"]["standing"]
+        assert result == expected
+        print(f"{actor} / {writer} -> {result} ({meanings[result]})")
+
+    # Both names still differ, but this call supplies a choice.
+    event = fact_event(statement, standing="binding")
+    assert event["payload"]["standing"] == "binding"
+    print("Explicit choice -> binding (rule to follow)")
+```
+
+Expected output:
+
+```text
+owner / aggregator -> binding (rule to follow)
+agent-one / aggregator -> proposed (suggestion)
+owner / agent-two -> proposed (suggestion)
+agent-one / agent-two -> proposed (suggestion)
+Explicit choice -> binding (rule to follow)
+```
+
+The last call supplies `standing="binding"`. The function uses that choice instead of the name-match rule.
+
 ### Supply the builder fields
 
 Every following attribute must exist in `args`:
