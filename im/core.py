@@ -133,8 +133,8 @@ def segment_path(partition, when=None):
 
     Args:
         partition: Configured partition name.
-        when: Date-like value with ``isoformat()``; a falsey value uses today's
-            local date, independently of an event's recorded timestamp.
+        when: Date-like value with ``isoformat()``. None, False, zero, or an empty
+            value selects today's local date, regardless of the event timestamp.
 
     Returns:
         Path to the single segment used for that day; no size rotation occurs.

@@ -43,7 +43,7 @@ Source: [core.py](../im/core.py). No API in this module starts a service.
 | `now_iso()` | Returns a local timezone-aware ISO timestamp to the second. |
 | `pdir(partition)` | Returns a configured partition's `Path`; creates nothing. Unknown membership raises `ValueError`. |
 | `ensure_layout()` | Returns `None`; creates missing partition log/graph/similarity/rendered directories and root ops/backup directories. Filesystem failure can leave partial layout. |
-| `segment_path(partition, when=None)` | Returns the daily `YYYY-MM-DD.001.jsonl` path without creating it. Falsey `when` uses today's local date; there is no size rotation. |
+| `segment_path(partition, when=None)` | Returns the daily `YYYY-MM-DD.001.jsonl` path without creating the file. If `when` is omitted, `None`, or empty, uses today's local date. `False` and zero also select this default. Segment files do not rotate based on size. |
 | `read_records(partition)` | Returns `(records, damaged)`; valid payloads sort by payload sequence. Missing logs return empty lists. Length/checksum failures produce one-based line diagnostics. Sequence continuity, schema, and batch completeness are unchecked. |
 | `term_registry(records)` | Returns a fresh minimal registry in supplied event order; does not sort or write. Fact terms and vocabulary changes are folded. |
 | `canonical_predicates(records=None, terms=None)` | Returns a new seed-plus-canonical-predicate set. A supplied registry, even empty, takes precedence. Canonical entity terms do not expand the set; seed predicates cannot be removed by demotion. |
@@ -51,7 +51,7 @@ Source: [core.py](../im/core.py). No API in this module starts a service.
 | `Owner()` | Stateless local appender; construction holds no lock. |
 | `Owner.__enter__(self)` | Returns the instance; acquires no resources or persistent lock. |
 | `Owner.__exit__(self, *a)` | Returns `None`; ignores standard exception arguments and does not suppress exceptions. Each append owns its resources independently. |
-| `Owner.append(self, partition, events, writer=None)` | Takes a sized iterable of event dicts and returns one acknowledgement per input in order. Falsey writer uses `AGGREGATOR`. Existing request IDs deduplicate within a partition; new IDs repeated inside one batch do not. New fact IDs can mutate the caller's nested payload. |
+| `Owner.append(self, partition, events, writer=None)` | Takes a sized iterable of event dicts and returns one acknowledgement per input in order. If writer is omitted, `None`, `False`, zero, or empty, uses `AGGREGATOR`. Existing request IDs deduplicate within a partition; new IDs repeated inside one batch do not. New fact IDs can mutate the caller's nested payload. |
 | `replay(partition)` | Returns the state shape below from valid log events without reading projections or writing files. Retains ended/rejected history. Missing targets are ignored; reused fact IDs overwrite earlier map entries. Some nested returned objects share records. |
 | `in_force(fact, on=None)` | Returns a boolean using lexical date comparisons. Effective/expiry bounds are inclusive; end date is exclusive. Does not check standing or whether the fact existed on that date. |
 | `gap_list(state, on=None)` | Returns shallow copies of in-force binding `PROHIBITED`/`REQUIRES_APPROVAL` facts mentioning noncanonical terms, with `provisional_terms`. No context/global filter is applied here. |
@@ -79,7 +79,7 @@ An unsequenced fact event can be supplied as follows:
 }
 ```
 
-`Owner.append` assigns partition, writer, request identity when falsey, batch metadata, sequence, event ID, and a default fact ID. Recorded time and schema version default only when absent. Source is required for every event. Fact subject, object, predicate, and plain text must pass the gate. The controlled event-type set is in [core constants](../im/core.py#L75); acceptance of an event type does not imply a special replay handler or full payload validation.
+`Owner.append` assigns partition, writer, batch metadata, sequence, event ID, and a default fact ID. It creates a request ID if the supplied ID is missing, `None`, `False`, zero, or empty. Recorded time and schema version default only when absent. Source is required for every event. Fact subject, object, predicate, and plain text must pass the gate. The controlled event-type set is in [core constants](../im/core.py#L75); acceptance of an event type does not imply a special replay handler or full payload validation.
 
 New and duplicate acknowledgements differ:
 
@@ -124,7 +124,7 @@ Brief returns `partition`, `trigger`, `context`, `date`, literal `status: "COMPL
 | `takes_effect_later` | Future-effective binding facts; selected before other end/expiry checks. |
 | `awaiting_owner` | In-force nonbinding/nonrejected prohibitions and approval rules. |
 | `verify_live` | Binding facts older than their freshness threshold when class and observed date are supplied. Thresholds are 1 day for device and 30 for project/other/unknown classes. |
-| `nearby` | Destination-partition search tail, excluding binding IDs and truthy `ended_by`; standing and effective/expiry eligibility are not checked. |
+| `nearby` | Destination-partition search tail, excluding binding IDs and facts marked as ended by a nonempty `ended_by`; standing and effective/expiry eligibility are not checked. |
 | `derived` | Always empty in the current implementation. |
 
 Binding, later, awaiting-owner, and verify-live entries include fact ID, subject/predicate/object/text, standing, partition, provenance, actor, and stated/effective/expiry dates. Gap entries contain only `fact_id`, subject/predicate/object/text, partition, and `provisional_terms`; nearby entries use the search shape. `COMPLETE` is not a health or authenticity verdict.
@@ -185,7 +185,7 @@ Argparse help exits `0`; invalid/missing arguments exit `2`. A missing supersede
 
 Source and complete field contract: [seed.py](../im/seed.py#L17).
 
-`load_seed(path)` reads a JSON Lines file in full, skips blank lines, and appends accepted facts one at a time. Required keys are `partition`, `subject`, `predicate`, `object`, `text`, and `source`. Optional keys are actor, standing, stated_at, global, tags, terms, and request_id; other keys are ignored. Absent actor defaults to owner, absent standing to proposed. A falsey terms field falls back to the subject. Dates pass through unparsed; global uses Python truthiness.
+`load_seed(path)` reads a JSON Lines file in full, skips blank lines, and appends accepted facts one at a time. Required keys are `partition`, `subject`, `predicate`, `object`, `text`, and `source`. Optional keys are actor, standing, stated_at, global, tags, terms, and request_id; other keys are ignored. Absent actor defaults to owner, absent standing to proposed. If terms are missing, `None`, `False`, zero, or empty, the subject is used instead. Dates pass through unparsed. For global, `None`, `False`, zero, and empty values mean false; other values mean true, including the string `"false"`.
 
 Returns `{"ingested": {partition: new_count}, "refused": [{"line": one_based_number, "reason": text}]}`. Unknown partitions and preliminary gate refusals are collected. Duplicates are omitted from both counts and refusals. Missing keys, invalid JSON, and append-time exceptions can abort with no partial summary while earlier appends remain durable.
 
