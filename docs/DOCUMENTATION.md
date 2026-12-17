@@ -1,39 +1,82 @@
-# Documentation standard
+# Documentation writing rules
 
-Document the promise a caller can rely on, then explain the reason a maintainer needs to preserve it. Source docstrings hold the detailed contracts. The [API reference](API.md) supplies a module map, data shapes, and runnable examples. The [README](../README.md), [design notes](DESIGN.md), [taxonomy](../TAXONOMY.md), and [sync guide](../SYNC.md) explain use and policy.
+The documentation must tell the reader how the system works and how to use it. Code names must not replace explanations.
 
-## Contract before implementation
+The [API guide](API.md) describes the functions, commands, input fields, and results. The [README](../README.md) explains the product. The [design guide](DESIGN.md), [taxonomy guide](../TAXONOMY.md), and [sync guide](../SYNC.md) explain the system's design and operation.
 
-This project applies the contract discipline of Oracle's [How to Write Doc Comments for the Javadoc Tool](https://www.oracle.com/java/technologies/javase/writing-doc-comments.html) to Python docstrings. It does not use Java syntax or require a Javadoc generator. Oracle emphasizes a concise first sentence, caller-visible behavior, boundary conditions, parameter and return descriptions, exceptions, and assertions that support conformance tests.
+## Use simplified technical English
 
-Start each module, class, and function with a short purpose statement. Use proportionate `Args`, `Returns`, `Raises`, and `Notes` sections for substantive APIs. A one-line helper needs only the information its name and signature leave out. Document these questions where they apply:
+Use the writing rules in [ASD-STE100, Issue 9](https://www.asd-ste100.org/assets/files/ASD-STE100_ISSUE9.pdf). Use the standard's dictionary for word meanings and parts of speech.
 
-| Question | Contract content |
+- Use one meaning for each word. Use one name for each item.
+- Use short sentences. Give one instruction or one topic in each sentence.
+- Use no more than 20 words in a procedural sentence. Use no more than 25 words in a descriptive sentence.
+- Use active voice. Name the person, function, or process that does the action.
+- Use commands for procedures. Use descriptive sentences to explain how a function works.
+- Keep articles such as “the” and “a.” Do not remove them to shorten a sentence.
+- Do not use contractions, slang, or jargon.
+- Use lists when a sentence would contain many conditions or actions.
+- Give each paragraph one topic. Use no more than six sentences in a paragraph.
+- Use approved words with their approved meanings and parts of speech. For example, use “do a check,” not “check,” as an action.
+
+Software names and JSON keys are technical terms. Keep the names that the code uses. Explain each necessary term before using it in a description.
+
+## Explain the action first
+
+Use “The function uses the supplied value.” Do not add “verbatim,” “unchanged,” or “exactly as supplied.” If the function changes a value, describe that action.
+
+Use “If no date is provided, the function uses today's date.” Put unusual accepted values in a separate technical note.
+
+The field `standing` tells the system how to treat a fact. The value `binding` marks a rule to follow. The value `proposed` marks a suggestion. The value `rejected` excludes the fact from rule lists. Search can still show a rejected fact.
+
+The field `actor` names the person or agent associated with the statement. The field `writer` names the process that submits the record. These names are labels. They do not identify an authenticated person or prove approval.
+
+Define other system terms in the same way. For example, a partition is a separate data area for a project. A projection is a searchable copy built from the log.
+
+## Describe what the code does
+
+The source docstring must start with the function's purpose. Add `Args`, `Returns`, `Raises`, and `Notes` sections when they give useful information.
+
+| Question | Information to give |
 | --- | --- |
-| What does it do? | One purpose, eligibility rules, and the scope of the operation. |
-| What enters? | Accepted types and shapes, required fields, defaults, ranges, date interpretation, and whether input objects can change. |
-| What leaves? | Actual return type and fields, ordering, empty results, stdout, and exit behavior. |
-| What can fail? | Refusals versus raised exceptions, invalid inputs, dependency failures, and what remains after a failure. |
-| What changes? | Files, logs, projections, external commands, resource ownership, locks, flush/fsync boundaries, and non-atomic steps. |
-| What stays true? | Partition selection, retained history, retry identity, standing rules, and explicitly limited concurrency guarantees. |
-| Why this choice? | Reasons, trade-offs, and constraints that a reader cannot infer from the statements alone. |
+| What does the function do? | Its action and the data area that it uses. |
+| What does it need? | Required fields, accepted values, and defaults. |
+| What does it return? | Result fields, their order, and empty results. |
+| What can fail? | Errors and the conditions that cause them. |
+| What does it change? | Input objects, files, saved records, and external systems. |
+| What remains after failure? | Records already saved and files already changed. |
+| What happens when operations overlap? | Which operations use a lock and which need coordination. |
+| Why does it work this way? | A reason that the code alone does not show. |
 
-State implementation-independent promises first. Mark platform restrictions and current implementation limits separately. Never infer authentication from a local actor label, cryptographic authenticity from a checksum, or automatic workflow enforcement from a brief. Describe owner-ordered redaction as the exception that rewrites history. Do not turn an intended policy into a claim that code enforces it.
+Keep important limits. State them as facts about the operation. For example, “A later rebuild failure does not remove the saved record.”
 
-A contract must describe observable behavior accurately, including a known limitation that affects safe use. If behavior and policy differ, label the difference and link to the relevant source. Do not silently strengthen the promise in a guide. A future capability belongs in a clearly marked design proposal until implemented and tested.
+Do not turn a design goal into a code feature. A brief lists rules but does not stop an action. A checksum finds some data damage but does not identify the writer. Removing content from the live log does not remove backup copies.
 
-## Readable code and useful comments
+Describe an all-or-nothing operation in those words. Do not leave terms such as “atomic,” “durable,” or “consistent snapshot” unexplained.
 
-The public preview of Steve McConnell's [Code Complete, 2nd Edition, Chapter 32: Self-Documenting Code](https://www.oreilly.com/library/view/code-complete-2nd/0735619670/ch32.html) identifies external documentation, programming style as documentation, and effective commenting as related concerns. The preview is the source used here; this standard does not claim access to the full paid chapter or book. The following are this repository's practical rules.
+## Use source comments where they help
 
-Names and straightforward control flow should explain the operation. Docstrings explain its contract. Inline comments explain intent, ordering constraints, a non-obvious assumption, or why an alternative was rejected. Do not narrate each assignment, repeat the signature, or add a pattern name that provides no useful explanation. Prefer one relevant comment at a risky boundary to many comments on ordinary statements.
+[Oracle's Javadoc guidance](https://www.oracle.com/java/technologies/javase/writing-doc-comments.html) describes how to document inputs, results, errors, and boundary conditions. Apply that method to Python docstrings. Do not use Java syntax in Python.
 
-Keep documentation close to the behavior it describes. Link to source docstrings instead of copying exhaustive algorithms into several guides. Preserve useful rationale and examples when updating a document. Change only a confirmed conflicting claim; avoid an unrelated style rewrite. Examples use fictional facts and disposable roots, never real host names, personal paths, identities, or credentials.
+The [public Code Complete Chapter 32 preview](https://www.oreilly.com/library/view/code-complete-2nd/0735619670/ch32.html) connects readable code with useful comments. The full chapter was not used for this guide.
 
-## Review and tests
+Use clear names and direct control flow. Use a comment to explain a reason, required order, or assumption that is not clear from the code. Do not repeat each assignment in a comment.
 
-For a behavior change, update the source contract, relevant guide, and tests together. Test observable promises: exact return shapes, empty and boundary inputs, ordering, input mutation, refusal versus exception, retry behavior, and durable state after a later failure. Test claimed concurrency guarantees at the appropriate process/filesystem boundary. A passing happy-path check is not evidence of crash atomicity, authentication, or a consistent snapshot.
+Link the API guide to the source for detailed behavior. Do not copy the same algorithm into several guides.
 
-For a documentation-only change, verify signatures and examples against the parser and implementation. Compile Python to a disposable cache, run `git diff --check`, and compare executable ASTs after stripping leading docstrings. Review comments and non-docstring literals separately. Check relative links and image references. Report the tests actually run, with any mocks and missing dependencies; do not imply that a focused check covered the integration suite.
+## Review each change
 
-The [contributor checklist](../CONTRIBUTING.md) covers installation, test execution, privacy, and pull-request evidence. Run stateful verification only against a disposable or deliberately selected writable root, and inspect its JSON results rather than relying on the process exit status.
+For a behavior change, update the source docstring, API guide, and tests together. Include empty inputs, invalid inputs, repeated requests, and failures after a write.
+
+For a documentation-only change:
+
+1. Compare the function signatures and command options with the code.
+2. Do the tests. Record which tests ran and which used substitutes for dependencies.
+3. Run the examples with fictional data in temporary directories.
+4. Compare the Python code before and after the change. Ignore only comments and docstrings in this comparison.
+5. Do the Python compilation and shell syntax checks.
+6. Run `git diff --check`.
+7. Do a check of links and source references.
+8. Read the text for meaning. A sentence-length check cannot show that a sentence is useful or correct.
+
+Use the [contributor checklist](../CONTRIBUTING.md) before opening a pull request. Run verification with disposable data. Inspect the reported check results, not only the command's exit code.

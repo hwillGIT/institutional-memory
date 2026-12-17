@@ -36,10 +36,10 @@ def fact_event(args, standing=None):
             ``effective_at``, ``expires_at``, and ``observed_at``; ``freshness``;
             ``global_rule``; and comma-separated ``tags`` and ``terms`` strings
             or None. All attributes must exist. Dates are copied without parsing.
-        standing: Optional standing override, copied verbatim when not None.
-            Otherwise use ``binding`` only when actor matches ``OWNER_ACTOR``
-            and writer matches ``AGGREGATOR``; use ``proposed`` for other labels.
-            This function does not read ``args.standing``.
+        standing: How to treat the fact: binding means a rule to follow; proposed
+            means a suggestion. If you supply a value other than None, it is used.
+            With None, use binding only if actor matches OWNER_ACTOR and writer
+            matches AGGREGATOR; otherwise proposed. args.standing is not read.
 
     Returns:
         dict: An unsequenced event with ``type='Fact'``, ``actor``, ``request_id``,
@@ -56,9 +56,9 @@ def fact_event(args, standing=None):
             tags/terms value does not support string splitting.
 
     Notes:
-        The namespace is not mutated and no files are accessed. A non-owner can
-        supply an explicit binding override; this builder is not an authority
-        check. Validation and sequence assignment belong to ``Owner.append``.
+        The supplied fields are unchanged, and no files are read or written.
+        Anyone can request binding; matching names do not prove owner approval.
+        Owner.append examines the record and adds its sequence number later.
     """
     actor = args.actor
     if standing is None:
